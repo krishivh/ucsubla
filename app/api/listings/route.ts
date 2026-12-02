@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { dbListingToListing, listingToDbInsert } from '@/lib/supabase/mappers';
 import type { DbListing } from '@/lib/supabase/mappers';
+import { isUclaEmail } from '@/lib/emailRules';
 
 // GET /api/listings — fetch all listings (with optional search/filter params)
 export async function GET(request: NextRequest) {
@@ -51,19 +52,16 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const body = await request.json();
+  if (!isUclaEmail(user.email)) {
+    return NextResponse.json({ error: 'Only UCLA students can post listings.' }, { status: 403 });
+  }
 
-  // Get user profile to check verifiedUCLA
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('verified_ucla')
-    .eq('id', user.id)
-    .single();
+  const body = await request.json();
 
   const dbRow = listingToDbInsert({
     ...body,
     listerId: user.id,
-    verifiedUCLA: profile?.verified_ucla ?? false,
+    verifiedUCLA: true, // the database recomputes this from the account email
   });
 
   const { data, error } = await supabase

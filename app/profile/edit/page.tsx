@@ -73,9 +73,9 @@ export default function EditProfilePage() {
             />
           </div>
           <div>
-            <label htmlFor="ucla-email" className="label">UCLA email</label>
+            <label htmlFor="ucla-email" className="label">School email</label>
             <input id="ucla-email" type="email" value={mockUser.email} readOnly className="input cursor-not-allowed bg-surface text-ink-subtle" />
-            <p className="hint">Your UCLA email can’t be changed.</p>
+            <p className="hint">Your school email can’t be changed.</p>
           </div>
         </div>
 

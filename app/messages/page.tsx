@@ -28,6 +28,19 @@ const roleMeta: Record<Role, { badge: string; icon: string; badgeClass: string; 
   },
 };
 
+function SchoolTag({ school }: { school?: string | null }) {
+  if (!school) return null;
+  return (
+    <span
+      className={`inline-flex max-w-[120px] shrink-0 truncate rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+        school === 'UCLA' ? 'bg-brand-subtle text-brand' : 'bg-surface text-ink-muted ring-1 ring-line'
+      }`}
+    >
+      {school}
+    </span>
+  );
+}
+
 function RoleBadge({ role }: { role: Role }) {
   const m = roleMeta[role];
   return (
@@ -199,9 +212,12 @@ export default function MessagesPage() {
                           </div>
                           <div className="min-w-0 flex-1">
                             <div className="flex items-baseline justify-between gap-2">
-                              <p className={`truncate text-[15px] text-ink ${unread ? 'font-semibold' : 'font-medium'}`}>
-                                {conv.otherProfile?.name ?? 'Bruin'}
-                              </p>
+                              <div className="flex min-w-0 items-center gap-1.5">
+                                <p className={`truncate text-[15px] text-ink ${unread ? 'font-semibold' : 'font-medium'}`}>
+                                  {conv.otherProfile?.name ?? 'Student'}
+                                </p>
+                                <SchoolTag school={conv.otherProfile?.school} />
+                              </div>
                               {conv.lastMessage && (
                                 <span className="shrink-0 text-xs text-ink-subtle">{shortTime(conv.lastMessage.created_at)}</span>
                               )}
@@ -259,11 +275,12 @@ export default function MessagesPage() {
                   </button>
                   <Avatar name={selectedConv.otherProfile?.name ?? '?'} size="sm" className="h-10 w-10" />
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1">
-                      <p className="truncate text-[15px] font-semibold text-ink">{selectedConv.otherProfile?.name ?? 'Bruin'}</p>
+                    <div className="flex items-center gap-1.5">
+                      <p className="truncate text-[15px] font-semibold text-ink">{selectedConv.otherProfile?.name ?? 'Student'}</p>
                       {selectedConv.otherProfile?.verified_ucla && (
                         <Icon name="checkmark.seal.fill" size={15} className="shrink-0 text-brand" />
                       )}
+                      <SchoolTag school={selectedConv.otherProfile?.school} />
                     </div>
                     <p className="truncate text-[13px] text-ink-subtle">
                       {selectedConv.myRole === 'lister' ? 'Interested in your place' : 'Lister of the place you asked about'}
@@ -292,7 +309,7 @@ export default function MessagesPage() {
                       <p className="mt-1 text-[13px] leading-5 text-ink-muted">
                         {selectedConv.myRole === 'lister' ? (
                           <>
-                            <span className="font-semibold text-ink">{selectedConv.otherProfile?.name ?? 'A Bruin'}</span> reached out about{' '}
+                            <span className="font-semibold text-ink">{selectedConv.otherProfile?.name ?? 'A student'}</span> reached out about{' '}
                             <span className="font-semibold text-ink">your place</span> at {selectedConv.listings?.address ?? 'your listing'}
                           </>
                         ) : (

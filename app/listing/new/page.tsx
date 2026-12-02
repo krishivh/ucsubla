@@ -7,11 +7,38 @@ import ChipGroup from '@/components/filters/ChipGroup';
 import RangeSlider from '@/components/filters/RangeSlider';
 import { FlowHeader, FormSection, Field, FieldError, AmenityPicker, PhotoTile, PhotoDropzone, FormFooter } from '@/components/listing-form/FormParts';
 import { useAuth } from '@/lib/hooks/useAuth';
+import EmptyState from '@/components/common/EmptyState';
+import PageShell from '@/components/layout/PageShell';
+import { isUclaEmail } from '@/lib/emailRules';
+import Link from 'next/link';
 import { formatDateRange } from '@/lib/utils';
 import { UCLA_QUARTERS, datestoQuarters, quarterToDates } from '@/lib/quarterDates';
 import type { Listing, Quarter, RoomType, BathroomType, RoommatePreference, ParkingType, Amenities } from '@/lib/types';
 
-export default function CreateListingPage() {
+export default function NewListingPage() {
+  const { supabaseUser, loading } = useAuth();
+
+  if (loading) return null;
+
+  if (supabaseUser && !isUclaEmail(supabaseUser.email)) {
+    return (
+      <PageShell>
+        <div className="page-narrow">
+          <EmptyState
+            icon="house"
+            title="Listing is for UCLA students"
+            body="To post a place, sign in with a @ucla.edu or @g.ucla.edu email. You can still message any lister."
+            action={<Link href="/" className="btn-primary">Browse listings</Link>}
+          />
+        </div>
+      </PageShell>
+    );
+  }
+
+  return <CreateListingForm />;
+}
+
+function CreateListingForm() {
   const router = useRouter();
   const { supabaseUser } = useAuth();
   const [isSubmitting, setIsSubmitting] = useState(false);

@@ -7,7 +7,7 @@
 | Listings | `mockData.ts` + `localStorage` | Postgres via `/api/listings` |
 | Bookmarks | `mockUser.bookmarks` (in-memory) | Supabase `bookmarks` table, per user |
 | Messaging | `mockConversations` (in-memory) | Supabase `conversations` + `messages` tables, 3s polling |
-| Auth | Fake redirect | Supabase magic link (UCLA email only) |
+| Auth | Fake redirect | Supabase one-time code (.edu email; UCLA to post) |
 | Images | Local file previews | Supabase Storage bucket |
 | Auth guard | None | Middleware redirects protected routes to `/login` |
 
@@ -25,6 +25,15 @@
 
 1. In your Supabase dashboard, open **SQL Editor**
 2. Paste the contents of `supabase/schema.sql` and click **Run**
+
+---
+
+## 2b. Set who can sign up and post
+
+1. In **SQL Editor**, paste `supabase/migrations/20261202_edu_access.sql` and click **Run**
+2. In **Authentication → Hooks**, add a **Before User Created** hook, choose **Postgres function** `public.hook_require_edu_email`, and enable it
+
+Without step 2, someone calling Supabase directly can still create a non-.edu account (they cannot post or message).
 
 ---
 
@@ -82,10 +91,10 @@ Open http://localhost:3003
 ## How it works end-to-end
 
 ### Auth flow
-1. User enters `@ucla.edu` email on `/login`
+1. User enters a `.edu` email on `/login`
 2. Supabase sends a magic link email
 3. User clicks link → `/auth/callback` exchanges code for session
-4. Supabase trigger auto-creates a `profiles` row; `verified_ucla = true` for UCLA emails
+4. Supabase trigger auto-creates a `profiles` row; `verified_ucla = true` for confirmed UCLA emails. Only UCLA users can post listings
 
 ### Listing creation
 1. User fills out `/listing/new` form

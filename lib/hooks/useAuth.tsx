@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useState, useCallback } from 'rea
 import { createClient } from '@/lib/supabase/client';
 import type { User as SupabaseUser } from '@supabase/supabase-js';
 import type { User } from '@/lib/types';
+import { isEduEmail, normalizeEmail } from '@/lib/emailRules';
 
 interface AuthContextValue {
   supabaseUser: SupabaseUser | null;
@@ -72,14 +73,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [supabase, fetchProfile]);
 
   const signInWithEmail = async (email: string) => {
-    let normalized = email.toLowerCase().trim();
-    
-    if (normalized.endsWith('@g.ucla.edu')) {
-      normalized = normalized.replace('@g.ucla.edu', '@ucla.edu');
-    }
-    
-    if (!normalized.endsWith('@ucla.edu')) {
-      return { error: 'Only UCLA email addresses (@ucla.edu or @g.ucla.edu) are allowed.' };
+    const normalized = normalizeEmail(email);
+
+    if (!isEduEmail(normalized)) {
+      return { error: 'Use a school email ending in .edu to sign in. You can browse listings without an account.' };
     }
 
     const { error } = await supabase.auth.signInWithOtp({

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { schoolLabel } from '@/lib/emailRules';
 
 export const dynamic = 'force-dynamic';
 
@@ -60,7 +61,15 @@ export async function GET() {
       return {
         ...conv,
         myRole,
-        otherProfile: otherProfile ?? null,
+        // Send the school, not the email address
+        otherProfile: otherProfile
+          ? {
+              id: otherProfile.id,
+              name: otherProfile.name,
+              verified_ucla: otherProfile.verified_ucla,
+              school: schoolLabel(otherProfile.email),
+            }
+          : null,
         lastMessage: lastMsgs?.[0] ?? null,
         unreadCount: unreadCount ?? 0,
       };

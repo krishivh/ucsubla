@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { isUclaEmail } from '@/lib/emailRules';
 
 // POST /api/upload — upload a listing image, returns public URL
 export async function POST(request: NextRequest) {
@@ -8,6 +9,11 @@ export async function POST(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  // Uploads are only used for listing photos
+  if (!isUclaEmail(user.email)) {
+    return NextResponse.json({ error: 'Only UCLA students can post listings.' }, { status: 403 });
   }
 
   const formData = await request.formData();

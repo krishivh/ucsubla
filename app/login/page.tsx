@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import Icon from '@/components/common/Icon';
 import Logo, { LogoMark } from '@/components/layout/Logo';
 import { useAuth } from '@/lib/hooks/useAuth';
+import { normalizeEmail } from '@/lib/emailRules';
 
 function LoginForm() {
   const { signInWithEmail, verifyOtp } = useAuth();
@@ -36,11 +37,7 @@ function LoginForm() {
 
     if (!email) { setError('Please enter your email address'); return; }
 
-    let norm = email.toLowerCase().trim();
-    if (norm.endsWith('@g.ucla.edu')) {
-      norm = norm.replace('@g.ucla.edu', '@ucla.edu');
-    }
-    setNormalizedEmail(norm);
+    setNormalizedEmail(normalizeEmail(email));
 
     setIsLoading(true);
     const { error: authErr } = await signInWithEmail(email);
@@ -166,7 +163,7 @@ function LoginForm() {
   return (
     <div className="w-full max-w-[400px]">
       <h1 className="title-lg">Sign in to BruinLease</h1>
-      <p className="mt-2 text-[15px] text-ink-subtle">Use your UCLA email. We&apos;ll send you a one-time code — no password needed.</p>
+      <p className="mt-2 text-[15px] text-ink-subtle">Use your school email. We&apos;ll send you a one-time code — no password needed.</p>
 
       {authError && (
         <div className="mt-6 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
@@ -176,7 +173,7 @@ function LoginForm() {
 
       <form onSubmit={handleSubmit} className="mt-8 space-y-4" noValidate>
         <div>
-          <label htmlFor="email" className="label">UCLA email</label>
+          <label htmlFor="email" className="label">School email (.edu)</label>
           <input
             id="email"
             type="email"
@@ -205,7 +202,7 @@ function LoginForm() {
       <div className="mt-6 flex items-start gap-3 rounded-2xl bg-surface p-4">
         <Icon name="checkmark.seal.fill" size={20} className="mt-0.5 shrink-0 text-brand" />
         <p className="text-sm text-ink-muted">
-          Signing in with a UCLA address gets you the <span className="font-semibold text-ink">Verified Bruin</span> badge on your listings.
+          <span className="font-semibold text-ink">UCLA students</span> can list their place. Students with any .edu email can message listers.
         </p>
       </div>
 
@@ -229,7 +226,7 @@ export default function LoginPage() {
           </h2>
           <ul className="mt-8 space-y-4 text-[16px] text-white/85">
             {[
-              'Every lister signs in with a UCLA email',
+              'Every listing is posted with a UCLA email',
               'Search by quarter — Winter, Spring, Summer, Fall',
               'Message directly. No fees, no middlemen.',
             ].map((t) => (
@@ -242,7 +239,7 @@ export default function LoginPage() {
             ))}
           </ul>
         </div>
-        <p className="text-sm text-white/60">Made by Bruins, for Bruins.</p>
+        <p className="text-sm text-white/60">Made by Bruins. Open to students looking to rent.</p>
         <div className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-white/5" />
         <div className="pointer-events-none absolute -bottom-32 right-24 h-96 w-96 rounded-full bg-white/5" />
       </div>

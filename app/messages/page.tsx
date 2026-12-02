@@ -8,6 +8,35 @@ import Header from '@/components/layout/Header';
 import BottomNav from '@/components/layout/BottomNav';
 import { useConversations, useMessages } from '@/lib/hooks/useMessages';
 import { useAuth } from '@/lib/hooks/useAuth';
+import { formatPrice } from '@/lib/utils';
+
+type Role = 'requester' | 'lister';
+type RoleFilter = 'all' | Role;
+
+const roleMeta: Record<Role, { badge: string; icon: string; badgeClass: string; filterLabel: string }> = {
+  requester: {
+    badge: 'You reached out',
+    icon: 'send',
+    badgeClass: 'bg-brand-subtle text-brand',
+    filterLabel: 'Places I asked about',
+  },
+  lister: {
+    badge: 'About your listing',
+    icon: 'house',
+    badgeClass: 'bg-[#FFF4D6] text-[#875C00]',
+    filterLabel: 'My listings',
+  },
+};
+
+function RoleBadge({ role }: { role: Role }) {
+  const m = roleMeta[role];
+  return (
+    <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${m.badgeClass}`}>
+      <Icon name={m.icon} size={11} strokeWidth={2.5} />
+      {m.badge}
+    </span>
+  );
+}
 
 const readTimestamps: Record<string, string> = (() => {
   if (typeof window === 'undefined') return {};
@@ -33,6 +62,7 @@ export default function MessagesPage() {
   const { conversations, loading: convsLoading, refetch } = useConversations();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [messageText, setMessageText] = useState('');
+  const [roleFilter, setRoleFilter] = useState<RoleFilter>('all');
   const { messages, loading: msgsLoading, sendMessage } = useMessages(selectedId);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -86,6 +116,13 @@ export default function MessagesPage() {
   };
 
   const selectedConv = conversations.find((c) => c.id === selectedId);
+  const counts = {
+    all: conversations.length,
+    requester: conversations.filter((c) => c.myRole === 'requester').length,
+    lister: conversations.filter((c) => c.myRole === 'lister').length,
+  };
+  const visibleConversations =
+    roleFilter === 'all' ? conversations : conversations.filter((c) => c.myRole === roleFilter);
 
   return (
     <div className="flex h-[100dvh] flex-col bg-white">
@@ -101,6 +138,25 @@ export default function MessagesPage() {
           >
             <div className="px-0 pb-3 pt-6 md:px-5">
               <h1 className="title-lg">Messages</h1>
+              {conversations.length > 0 && (
+                <div className="no-scrollbar -mx-5 mt-4 flex gap-2 overflow-x-auto px-5 md:mx-0 md:px-0" role="tablist" aria-label="Filter conversations">
+                  {(['all', 'requester', 'lister'] as RoleFilter[]).map((f) => {
+                    const on = roleFilter === f;
+                    return (
+                      <button
+                        key={f}
+                        role="tab"
+                        aria-selected={on}
+                        onClick={() => setRoleFilter(f)}
+                        className={`chip h-8 shrink-0 px-3 text-[13px] ${on ? 'chip-active' : ''}`}
+                      >
+                        {f === 'all' ? 'All' : roleMeta[f].filterLabel}
+                        <span className={on ? 'text-white/70' : 'text-ink-faint'}>{counts[f]}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto pb-24 md:px-2 md:pb-2">
               {convsLoading ? (
@@ -115,11 +171,13 @@ export default function MessagesPage() {
                     </div>
                   ))}
                 </div>
-              ) : conversations.length > 0 ? (
+              ) : visibleConversations.length > 0 ? (
                 <ul>
-                  {conversations.map((conv) => {
+                  {visibleConversations.map((conv) => {
+                    const lastIsMine = !!conv.lastMessage?.sender_id && conv.lastMessage.sender_id === supabaseUser?.id;
                     const unread =
-                      conv.lastMessage &&
+                      !!conv.lastMessage &&
+                      !lastIsMine &&
                       (!readTimestamps[conv.id] || conv.lastMessage.created_at > readTimestamps[conv.id]);
                     const active = conv.id === selectedId;
                     const thumb = conv.listings?.images?.[0];
@@ -148,9 +206,13 @@ export default function MessagesPage() {
                                 <span className="shrink-0 text-xs text-ink-subtle">{shortTime(conv.lastMessage.created_at)}</span>
                               )}
                             </div>
-                            <p className="truncate text-[13px] text-ink-subtle">{conv.listings?.address ?? 'Listing'}</p>
-                            <div className="flex items-center gap-2">
+                            <div className="mt-0.5 flex min-w-0 items-center gap-1.5">
+                              <RoleBadge role={conv.myRole} />
+                              <p className="truncate text-[13px] text-ink-subtle">{conv.listings?.address ?? 'Listing'}</p>
+                            </div>
+                            <div className="mt-0.5 flex items-center gap-2">
                               <p className={`truncate text-sm ${unread ? 'font-medium text-ink' : 'text-ink-subtle'}`}>
+                                {lastIsMine && <span className="text-ink-faint">You: </span>}
                                 {conv.lastMessage?.text ?? 'No messages yet'}
                               </p>
                               {unread && <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-brand" aria-label="Unread" />}
@@ -161,6 +223,15 @@ export default function MessagesPage() {
                     );
                   })}
                 </ul>
+              ) : conversations.length > 0 ? (
+                <div className="px-6 py-16 text-center">
+                  <p className="text-[15px] font-medium text-ink">
+                    {roleFilter === 'lister' ? 'No one has messaged about your listings yet' : 'You haven’t messaged any listers yet'}
+                  </p>
+                  <button onClick={() => setRoleFilter('all')} className="mt-3 text-sm font-semibold text-ink underline underline-offset-4">
+                    Show all conversations
+                  </button>
+                </div>
               ) : (
                 <div className="flex flex-col items-center px-6 py-20 text-center">
                   <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-brand-subtle">
@@ -194,12 +265,9 @@ export default function MessagesPage() {
                         <Icon name="checkmark.seal.fill" size={15} className="shrink-0 text-brand" />
                       )}
                     </div>
-                    <Link
-                      href={`/listing/${selectedConv.listing_id}`}
-                      className="block truncate text-[13px] text-ink-subtle underline-offset-2 hover:text-ink hover:underline"
-                    >
-                      {selectedConv.listings?.address ?? 'View listing'}
-                    </Link>
+                    <p className="truncate text-[13px] text-ink-subtle">
+                      {selectedConv.myRole === 'lister' ? 'Interested in your place' : 'Lister of the place you asked about'}
+                    </p>
                   </div>
                   <Link href={`/listing/${selectedConv.listing_id}`} className="btn-secondary btn-sm hidden rounded-full sm:inline-flex">
                     View listing
@@ -207,6 +275,38 @@ export default function MessagesPage() {
                 </div>
 
                 <div className="min-h-0 flex-1 space-y-2 overflow-y-auto py-6 md:px-6">
+                  <Link
+                    href={`/listing/${selectedConv.listing_id}`}
+                    className="mx-auto mb-6 flex max-w-md items-center gap-3 rounded-2xl border border-line p-3 transition-colors hover:bg-surface"
+                  >
+                    {selectedConv.listings?.images?.[0] ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={selectedConv.listings.images[0]} alt="" className="h-14 w-14 shrink-0 rounded-xl object-cover" />
+                    ) : (
+                      <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-surface">
+                        <Icon name="house" size={20} className="text-ink-faint" />
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <RoleBadge role={selectedConv.myRole} />
+                      <p className="mt-1 text-[13px] leading-5 text-ink-muted">
+                        {selectedConv.myRole === 'lister' ? (
+                          <>
+                            <span className="font-semibold text-ink">{selectedConv.otherProfile?.name ?? 'A Bruin'}</span> reached out about{' '}
+                            <span className="font-semibold text-ink">your place</span> at {selectedConv.listings?.address ?? 'your listing'}
+                          </>
+                        ) : (
+                          <>
+                            <span className="font-semibold text-ink">You</span> reached out to{' '}
+                            {selectedConv.otherProfile?.name ?? 'the lister'} about{' '}
+                            <span className="font-semibold text-ink">their place</span> at {selectedConv.listings?.address ?? 'their listing'}
+                          </>
+                        )}
+                        {selectedConv.listings?.price ? <> · {formatPrice(selectedConv.listings.price)}/mo</> : null}
+                      </p>
+                    </div>
+                    <Icon name="chevron.right" size={16} className="shrink-0 text-ink-faint" />
+                  </Link>
                   {msgsLoading ? (
                     <div className="py-8 text-center">
                       <div className="mx-auto h-6 w-6 animate-spin rounded-full border-2 border-line border-t-ink" />

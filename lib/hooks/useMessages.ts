@@ -7,9 +7,11 @@ export interface RawConversation {
   listing_id: string;
   participant_ids: string[];
   created_at: string;
-  listings: { id: string; title: string; address: string; images: string[] } | null;
+  listings: { id: string; title: string; address: string; images: string[]; price?: number; lister_id?: string } | null;
+  /** 'lister' = the listing is mine and they reached out; 'requester' = I reached out about their listing. */
+  myRole: 'lister' | 'requester';
   otherProfile: { id: string; name: string; email: string; verified_ucla: boolean } | null;
-  lastMessage: { text: string; created_at: string } | null;
+  lastMessage: { text: string; created_at: string; sender_id?: string } | null;
   unreadCount: number;
 }
 

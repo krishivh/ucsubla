@@ -4,6 +4,7 @@ interface ChipOption {
   value: string;
   label: string;
   icon?: React.ReactNode;
+  hint?: string;
 }
 
 interface ChipGroupProps {
@@ -12,6 +13,7 @@ interface ChipGroupProps {
   onChange: (selected: string[]) => void;
   multiSelect?: boolean;
   label?: string;
+  required?: boolean;
 }
 
 export default function ChipGroup({
@@ -20,51 +22,50 @@ export default function ChipGroup({
   onChange,
   multiSelect = true,
   label,
+  required = false,
 }: ChipGroupProps) {
   const handleToggle = (value: string) => {
     if (multiSelect) {
-      if (selected.includes(value)) {
-        onChange(selected.filter((v) => v !== value));
-      } else {
-        onChange([...selected, value]);
-      }
+      onChange(selected.includes(value) ? selected.filter((v) => v !== value) : [...selected, value]);
     } else {
       onChange([value]);
     }
   };
 
-  // Split label to handle asterisk styling
-  const renderLabel = () => {
-    if (!label) return null;
-    if (label.includes('*')) {
-      const parts = label.split('*');
-      return (
-        <h3 className="text-h2 text-darkSlate">
-          {parts[0]}<span className="text-red-600">*</span>{parts[1] || ''}
-        </h3>
-      );
-    }
-    return <h3 className="text-h2 text-darkSlate">{label}</h3>;
-  };
+  // Support legacy "Label *" syntax
+  const cleanLabel = label?.replace(/\s*\*\s*$/, '');
+  const isRequired = required || !!label?.trim().endsWith('*');
 
   return (
-    <div className="space-y-2">
-      {renderLabel()}
-      <div className="flex flex-wrap gap-2">
+    <div>
+      {cleanLabel && (
+        <p className="label">
+          {cleanLabel}
+          {isRequired && <span className="text-red-600"> *</span>}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2" role={multiSelect ? 'group' : 'radiogroup'} aria-label={cleanLabel}>
         {options.map((option) => {
           const isSelected = selected.includes(option.value);
           return (
             <button
               key={option.value}
+              type="button"
               onClick={() => handleToggle(option.value)}
-              className={`px-4 py-2.5 rounded-lg border transition-colors flex items-center gap-2 ${
-                isSelected
-                  ? 'bg-uclaBlue/10 border-uclaBlue text-uclaBlue font-medium'
-                  : 'bg-white border-gray-300 text-slateGray hover:border-gray-400'
-              }`}
+              className={`chip ${isSelected ? 'chip-active' : ''} ${option.hint ? 'h-auto flex-col items-start gap-0 rounded-2xl py-2' : ''}`}
+              aria-pressed={multiSelect ? isSelected : undefined}
+              role={multiSelect ? undefined : 'radio'}
+              aria-checked={multiSelect ? undefined : isSelected}
             >
-              {option.icon && <span className="text-lg">{option.icon}</span>}
-              <span className="text-body">{option.label}</span>
+              <span className="flex items-center gap-2">
+                {option.icon && <span className="flex">{option.icon}</span>}
+                {option.label}
+              </span>
+              {option.hint && (
+                <span className={`text-[11px] font-normal ${isSelected ? 'text-white/70' : 'text-ink-faint'}`}>
+                  {option.hint}
+                </span>
+              )}
             </button>
           );
         })}

@@ -3,9 +3,9 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Icon from '@/components/common/Icon';
-import BottomNav from '@/components/layout/BottomNav';
+import Avatar from '@/components/common/Avatar';
+import { FlowHeader } from '@/components/listing-form/FormParts';
 import { mockUser } from '@/lib/mockData';
-import { getInitials } from '@/lib/utils';
 
 export default function EditProfilePage() {
   const router = useRouter();
@@ -37,105 +37,55 @@ export default function EditProfilePage() {
   };
 
   return (
-    <div className="min-h-screen bg-background app-container">
-      {/* Toast */}
+    <div className="min-h-[100dvh] bg-white">
       {toast && (
-        <div className="fixed top-24 left-1/2 -translate-x-1/2 z-50 bg-darkSlate text-white text-small font-medium px-4 py-2 rounded-full shadow-elevated whitespace-nowrap">
+        <div className="fixed left-1/2 top-20 z-50 -translate-x-1/2 rounded-full bg-ink px-4 py-2 text-sm font-medium text-white shadow-float animate-fade-in">
           {toast}
         </div>
       )}
 
-      {/* Header */}
-      <div className="blurHeaderCentered app-container">
-        <div className="blurHeaderCenteredContent">
-          <button
-            onClick={() => router.back()}
-            className="text-body text-uclaBlue font-medium"
-          >
-            Cancel
-          </button>
-          <h1 className="text-darkSlate" style={{ fontSize: '17px', fontWeight: 600, lineHeight: '22px' }}>
-            Edit Profile
-          </h1>
-          <button
-            onClick={handleSave}
-            disabled={isSaving || !name.trim()}
-            className="text-body text-uclaBlue font-semibold disabled:opacity-40"
-          >
-            {isSaving ? 'Saving…' : 'Save'}
-          </button>
-        </div>
-      </div>
+      <FlowHeader title="Edit profile" onCancel={() => router.back()} />
 
-      {/* Spacer */}
-      <div className="h-[44px]" style={{ marginTop: 'env(safe-area-inset-top)' }} />
+      <div className="page-narrow max-w-lg pt-10">
+        <h1 className="display">Edit profile</h1>
 
-      <div className="px-5 pt-6 space-y-6">
-        {/* Avatar */}
-        <div className="flex flex-col items-center gap-3">
-          <button
-            onClick={() => showToast('Photo upload coming soon')}
-            className="relative"
-          >
-            <div className="w-20 h-20 rounded-full bg-uclaBlue flex items-center justify-center">
-              <span className="text-white font-medium text-2xl">
-                {getInitials(name || mockUser.name)}
-              </span>
-            </div>
-            <div className="absolute bottom-0 right-0 w-6 h-6 bg-uclaBlue rounded-full flex items-center justify-center border-2 border-white">
-              <Icon name="plus" size={12} className="text-white" />
-            </div>
+        <div className="mt-8 flex items-center gap-5">
+          <button onClick={() => showToast('Photo upload coming soon')} className="relative" aria-label="Change photo">
+            <Avatar name={name || mockUser.name} size="xl" />
+            <span className="absolute -bottom-0.5 -right-0.5 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-ink">
+              <Icon name="pencil" size={13} className="text-white" />
+            </span>
           </button>
-          <p className="text-small text-slateGray">Tap to change photo</p>
+          <p className="text-sm text-ink-subtle">Tap your photo to change it.</p>
         </div>
 
-        {/* Form */}
-        <div className="space-y-4">
-          {/* Name */}
+        <div className="mt-8 space-y-6">
           <div>
-            <label className="block text-small text-slateGray font-medium mb-1.5 uppercase tracking-wide">
-              Display Name
-            </label>
+            <label htmlFor="display-name" className="label">Display name</label>
             <input
+              id="display-name"
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Your name"
               maxLength={50}
-              className="w-full bg-white border border-border rounded-xl px-4 py-3 text-body text-darkSlate placeholder:text-lightSlate focus:outline-none focus:ring-2 focus:ring-uclaBlue"
+              className="input"
             />
           </div>
-
-          {/* Email (read-only) */}
           <div>
-            <label className="block text-small text-slateGray font-medium mb-1.5 uppercase tracking-wide">
-              UCLA Email
-            </label>
-            <input
-              type="email"
-              value={mockUser.email}
-              readOnly
-              className="w-full bg-gray-50 border border-border rounded-xl px-4 py-3 text-body text-slateGray cursor-not-allowed"
-            />
-            <p className="text-small text-lightSlate mt-1.5">UCLA email cannot be changed</p>
+            <label htmlFor="ucla-email" className="label">UCLA email</label>
+            <input id="ucla-email" type="email" value={mockUser.email} readOnly className="input cursor-not-allowed bg-surface text-ink-subtle" />
+            <p className="hint">Your UCLA email can’t be changed.</p>
           </div>
         </div>
 
-        {/* Save Button */}
-        <button
-          onClick={handleSave}
-          disabled={isSaving || !name.trim()}
-          className={`w-full rounded-[18px] px-4 py-2 text-body font-medium transition-colors flex items-center justify-center shadow-elevated ${
-            isSaving || !name.trim()
-              ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
-              : 'bg-uclaBlue text-white'
-          }`}
-        >
-          {isSaving ? 'Saving…' : 'Save Changes'}
-        </button>
+        <div className="mt-10 flex gap-3">
+          <button onClick={() => router.back()} className="btn-secondary btn-lg flex-1">Cancel</button>
+          <button onClick={handleSave} disabled={isSaving || !name.trim()} className="btn-primary btn-lg flex-1">
+            {isSaving ? 'Saving…' : 'Save changes'}
+          </button>
+        </div>
       </div>
-
-      <BottomNav />
     </div>
   );
 }

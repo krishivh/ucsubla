@@ -14,7 +14,7 @@ export async function GET() {
 
   const { data: convs, error } = await supabase
     .from('conversations')
-    .select(`id, listing_id, participant_ids, created_at, listings ( id, title, address, images )`)
+    .select(`id, listing_id, participant_ids, created_at, listings ( id, title, address, images, price, lister_id )`)
     .order('created_at', { ascending: false });
 
   if (error) {
@@ -51,8 +51,15 @@ export async function GET() {
             : Promise.resolve({ data: null }),
         ]);
 
+      // Who started this: if the listing is mine, the other person reached out to me.
+      // Conversations are created as [requester, lister], so fall back to that order.
+      const listing = conv.listings as unknown as { lister_id?: string } | null;
+      const listerId = listing?.lister_id ?? (conv.participant_ids as string[])[1];
+      const myRole: 'lister' | 'requester' = listerId === user.id ? 'lister' : 'requester';
+
       return {
         ...conv,
+        myRole,
         otherProfile: otherProfile ?? null,
         lastMessage: lastMsgs?.[0] ?? null,
         unreadCount: unreadCount ?? 0,

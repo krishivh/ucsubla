@@ -8,49 +8,38 @@ interface ToggleSwitchProps {
   icon?: React.ReactNode;
 }
 
-export default function ToggleSwitch({
-  checked,
-  onChange,
-  label,
-  description,
-  icon,
-}: ToggleSwitchProps) {
+export function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label?: string }) {
   return (
-    <div className="bg-white border border-gray-100 rounded-lg shadow-minimal p-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3 flex-1">
-          {icon && (
-            <div className="bg-white rounded-lg p-2 border border-gray-100">
-              {icon}
-            </div>
-          )}
-          <div className="flex-1">
-            {label && (
-              <h3 className="text-h3 text-darkSlate">{label}</h3>
-            )}
-            {description && (
-              <p className="text-small text-slateGray">{description}</p>
-            )}
-          </div>
-        </div>
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={() => onChange(!checked)}
+      className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors ${
+        checked ? 'bg-ink' : 'bg-[#D5D8DC]'
+      }`}
+    >
+      <span
+        className={`inline-block h-6 w-6 rounded-full bg-white shadow transition-transform duration-200 ${
+          checked ? 'translate-x-[22px]' : 'translate-x-0.5'
+        }`}
+      />
+    </button>
+  );
+}
 
-        {/* Toggle */}
-        <button
-          type="button"
-          role="switch"
-          aria-checked={checked}
-          onClick={() => onChange(!checked)}
-          className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-            checked ? 'bg-uclaBlue' : 'bg-gray-300'
-          }`}
-        >
-          <span
-            className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform ${
-              checked ? 'translate-x-5' : 'translate-x-0.5'
-            }`}
-          />
-        </button>
+export default function ToggleSwitch({ checked, onChange, label, description, icon }: ToggleSwitchProps) {
+  return (
+    <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-1 items-center gap-3">
+        {icon && <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-subtle">{icon}</div>}
+        <div className="flex-1">
+          {label && <p className="text-[15px] font-semibold text-ink">{label}</p>}
+          {description && <p className="text-sm text-ink-subtle">{description}</p>}
+        </div>
       </div>
+      <Switch checked={checked} onChange={onChange} label={label} />
     </div>
   );
 }

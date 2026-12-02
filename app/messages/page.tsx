@@ -1,25 +1,68 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
-import Icon from '@/components/common/Icon';
 import Link from 'next/link';
+import Icon from '@/components/common/Icon';
+import Avatar from '@/components/common/Avatar';
+import Header from '@/components/layout/Header';
 import BottomNav from '@/components/layout/BottomNav';
 import { useConversations, useMessages } from '@/lib/hooks/useMessages';
 import { useAuth } from '@/lib/hooks/useAuth';
-import { getInitials } from '@/lib/utils';
+import { formatPrice } from '@/lib/utils';
+
+type Role = 'requester' | 'lister';
+type RoleFilter = 'all' | Role;
+
+const roleMeta: Record<Role, { badge: string; icon: string; badgeClass: string; filterLabel: string }> = {
+  requester: {
+    badge: 'You reached out',
+    icon: 'send',
+    badgeClass: 'bg-brand-subtle text-brand',
+    filterLabel: 'Places I asked about',
+  },
+  lister: {
+    badge: 'About your listing',
+    icon: 'house',
+    badgeClass: 'bg-[#FFF4D6] text-[#875C00]',
+    filterLabel: 'My listings',
+  },
+};
+
+function RoleBadge({ role }: { role: Role }) {
+  const m = roleMeta[role];
+  return (
+    <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${m.badgeClass}`}>
+      <Icon name={m.icon} size={11} strokeWidth={2.5} />
+      {m.badge}
+    </span>
+  );
+}
 
 const readTimestamps: Record<string, string> = (() => {
   if (typeof window === 'undefined') return {};
   try {
     return JSON.parse(localStorage.getItem('bruinlease-read-ts') || '{}');
-  } catch { return {}; }
+  } catch {
+    return {};
+  }
 })();
+
+function shortTime(iso: string): string {
+  const d = new Date(iso);
+  const now = new Date();
+  const sameDay = d.toDateString() === now.toDateString();
+  if (sameDay) return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  const diffDays = (now.getTime() - d.getTime()) / 86400000;
+  if (diffDays < 7) return d.toLocaleDateString('en-US', { weekday: 'short' });
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
 
 export default function MessagesPage() {
   const { supabaseUser } = useAuth();
   const { conversations, loading: convsLoading, refetch } = useConversations();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [messageText, setMessageText] = useState('');
+  const [roleFilter, setRoleFilter] = useState<RoleFilter>('all');
   const { messages, loading: msgsLoading, sendMessage } = useMessages(selectedId);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -39,7 +82,6 @@ export default function MessagesPage() {
       localStorage.setItem('bruinlease-read-ts', JSON.stringify(readTimestamps));
     }
   }, [selectedId]);
-  
 
   const handleSend = async () => {
     if (!messageText.trim()) return;
@@ -47,10 +89,10 @@ export default function MessagesPage() {
     setMessageText('');
   };
 
-  const handleBack = () => {
+  const syncLastMessage = () => {
     if (selectedId && messages.length > 0) {
       const lastMsg = messages[messages.length - 1];
-      conversations.forEach(c => {
+      conversations.forEach((c) => {
         if (c.id === selectedId && c.lastMessage) {
           c.lastMessage.text = lastMsg.text;
           c.lastMessage.created_at = lastMsg.timestamp;
@@ -60,164 +102,276 @@ export default function MessagesPage() {
       readTimestamps[selectedId] = new Date().toISOString();
       localStorage.setItem('bruinlease-read-ts', JSON.stringify(readTimestamps));
     }
+  };
+
+  const handleBack = () => {
+    syncLastMessage();
     setSelectedId(null);
   };
 
-  const selectedConv = conversations.find(c => c.id === selectedId);
+  const selectConversation = (id: string) => {
+    if (id === selectedId) return;
+    syncLastMessage();
+    setSelectedId(id);
+  };
 
-  // Conversation List
-  if (!selectedId) {
-    return (
-      <div className="min-h-screen pb-20 bg-background app-container">
-        <div className="blurHeader app-container">
-          <div className="blurHeaderContent">
-            <h1 className="text-h1 text-darkSlate">Chat</h1>
-          </div>
-        </div>
-        <div className="h-[52px]" style={{ marginTop: 'env(safe-area-inset-top)' }} />
+  const selectedConv = conversations.find((c) => c.id === selectedId);
+  const counts = {
+    all: conversations.length,
+    requester: conversations.filter((c) => c.myRole === 'requester').length,
+    lister: conversations.filter((c) => c.myRole === 'lister').length,
+  };
+  const visibleConversations =
+    roleFilter === 'all' ? conversations : conversations.filter((c) => c.myRole === roleFilter);
 
-        <div className="px-5 pt-4">
-          {convsLoading ? (
-            <div className="space-y-2">
-              {[1, 2, 3].map(i => (
-                <div key={i} className="card h-20 animate-pulse bg-gray-100 rounded-2xl" />
-              ))}
-            </div>
-          ) : conversations.length > 0 ? (
-            <div className="space-y-2">
-              {conversations.map((conv) => (
-                <button
-                  key={conv.id}
-                  onClick={() => setSelectedId(conv.id)}
-                  className="w-full card shadow-card p-4 hover:bg-gray-50 transition-colors text-left"
-                >
-                  <div className="flex gap-3">
-                    <div className="w-12 h-12 rounded-full bg-uclaBlue flex items-center justify-center flex-shrink-0">
-                      <span className="text-white font-medium text-body">
-                        {getInitials(conv.otherProfile?.name ?? '?')}
-                      </span>
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-start justify-between gap-2 mb-1">
-                        <h3 className="text-h3 text-darkSlate truncate">
-                          {conv.listings?.address ?? 'Unknown Listing'}
-                        </h3>
-                        {conv.lastMessage && (
-                          <span className="text-small text-slateGray flex-shrink-0">
-                            {new Date(conv.lastMessage.created_at).toLocaleDateString()}
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="text-body text-slateGray truncate">
-                          {conv.lastMessage?.text ?? 'No messages yet'}
-                        </p>
-                        {conv.lastMessage && (!readTimestamps[conv.id] || conv.lastMessage.created_at > readTimestamps[conv.id]) && (
-                          <div className="bg-uclaBlue rounded-full w-3 h-3 flex-shrink-0" />
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </button>
-              ))}
-            </div>
-          ) : (
-            <div className="flex flex-col items-center justify-center py-24 text-center px-8">
-              <div className="w-16 h-16 rounded-full bg-uclaBlue/10 flex items-center justify-center mb-4">
-                <Icon name="message" size={28} className="text-uclaBlue" />
-              </div>
-              <h3 className="text-h2 text-darkSlate mb-1">No messages yet</h3>
-              <p className="text-body text-slateGray">
-                Start a conversation by tapping Message on any listing
-              </p>
-            </div>
-          )}
-        </div>
-        <BottomNav />
-      </div>
-    );
-  }
-
-  // Chat View
   return (
-    <div className="min-h-screen bg-background app-container">
-      <div className="blurHeaderWithNav app-container">
-        <div className="blurHeaderWithNavContent">
-          <button
-            onClick={handleBack}
-            className="p-1.5 hover:bg-gray-100 rounded-full transition-colors -ml-1.5"
+    <div className="flex h-[100dvh] flex-col bg-white">
+      <Header />
+
+      <div className="page flex min-h-0 flex-1 md:py-6">
+        <div className="flex min-h-0 flex-1 overflow-hidden md:rounded-3xl md:border md:border-line">
+          {/* Conversation list */}
+          <aside
+            className={`min-h-0 w-full flex-col md:flex md:w-[340px] md:shrink-0 md:border-r md:border-line lg:w-[380px] ${
+              selectedId ? 'hidden' : 'flex'
+            }`}
           >
-            <Icon name="chevron.left" size={24} className="text-darkSlate" />
-          </button>
-          <div className="flex items-center gap-3 flex-1 min-w-0">
-            <div className="w-10 h-10 rounded-full bg-uclaBlue flex items-center justify-center">
-              <span className="text-white font-medium text-small">
-                {getInitials(selectedConv?.otherProfile?.name ?? '?')}
-              </span>
-            </div>
-            <div className="flex-1 min-w-0">
-              <Link href={`/listing/${selectedConv?.listing_id}`} className="text-h3 text-darkSlate truncate hover:underline">
-                {selectedConv?.listings?.address ?? 'Listing'}
-              </Link>
-              <div className="flex items-center gap-1">
-                <p className="text-small text-slateGray truncate">
-                  {selectedConv?.otherProfile?.name ?? ''}
-                </p>
-                {selectedConv?.otherProfile?.verified_ucla && (
-                  <Icon name="checkmark.seal.fill" size={14} className="text-slateGray flex-shrink-0" />
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="h-[60px]" style={{ marginTop: 'env(safe-area-inset-top)' }} />
-
-      <div className="overflow-y-auto px-5 py-6 pb-36 space-y-4">
-        {msgsLoading ? (
-          <div className="text-center py-8">
-            <div className="w-6 h-6 border-2 border-uclaBlue/30 border-t-uclaBlue rounded-full animate-spin mx-auto" />
-          </div>
-        ) : (
-          messages.map((message) => {
-            const isMine = message.senderId === supabaseUser?.id || message.senderId === 'me';
-            return (
-              <div key={message.id} className={`flex ${isMine ? 'justify-end' : 'justify-start'}`}>
-                <div className={`max-w-[75%] rounded-2xl px-4 py-2.5 ${isMine ? 'bg-uclaBlue text-white' : 'bg-gray-200 text-darkSlate'}`}>
-                  <p className="text-body">{message.text}</p>
-                  <span className={`text-xs mt-1 block ${isMine ? 'text-white/70' : 'text-slateGray'}`}>
-                    {new Date(message.timestamp).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
-                  </span>
+            <div className="px-0 pb-3 pt-6 md:px-5">
+              <h1 className="title-lg">Messages</h1>
+              {conversations.length > 0 && (
+                <div className="no-scrollbar -mx-5 mt-4 flex gap-2 overflow-x-auto px-5 md:mx-0 md:px-0" role="tablist" aria-label="Filter conversations">
+                  {(['all', 'requester', 'lister'] as RoleFilter[]).map((f) => {
+                    const on = roleFilter === f;
+                    return (
+                      <button
+                        key={f}
+                        role="tab"
+                        aria-selected={on}
+                        onClick={() => setRoleFilter(f)}
+                        className={`chip h-8 shrink-0 px-3 text-[13px] ${on ? 'chip-active' : ''}`}
+                      >
+                        {f === 'all' ? 'All' : roleMeta[f].filterLabel}
+                        <span className={on ? 'text-white/70' : 'text-ink-faint'}>{counts[f]}</span>
+                      </button>
+                    );
+                  })}
                 </div>
-              </div>
-            );
-          })
-        )}
-        <div ref={messagesEndRef} />
-      </div>
+              )}
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto pb-24 md:px-2 md:pb-2">
+              {convsLoading ? (
+                <div className="space-y-1 md:px-3">
+                  {[1, 2, 3].map((i) => (
+                    <div key={i} className="flex items-center gap-3 py-3">
+                      <div className="h-12 w-12 rounded-full skeleton" />
+                      <div className="flex-1 space-y-2">
+                        <div className="h-4 w-1/2 rounded skeleton" />
+                        <div className="h-3.5 w-3/4 rounded skeleton" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : visibleConversations.length > 0 ? (
+                <ul>
+                  {visibleConversations.map((conv) => {
+                    const lastIsMine = !!conv.lastMessage?.sender_id && conv.lastMessage.sender_id === supabaseUser?.id;
+                    const unread =
+                      !!conv.lastMessage &&
+                      !lastIsMine &&
+                      (!readTimestamps[conv.id] || conv.lastMessage.created_at > readTimestamps[conv.id]);
+                    const active = conv.id === selectedId;
+                    const thumb = conv.listings?.images?.[0];
+                    return (
+                      <li key={conv.id}>
+                        <button
+                          onClick={() => selectConversation(conv.id)}
+                          className={`flex w-full items-center gap-3 rounded-2xl py-3 text-left transition-colors md:px-3 ${
+                            active ? 'md:bg-surface' : 'md:hover:bg-surface'
+                          }`}
+                        >
+                          <div className="relative shrink-0">
+                            {thumb ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={thumb} alt="" className="h-12 w-12 rounded-xl object-cover" />
+                            ) : (
+                              <Avatar name={conv.otherProfile?.name ?? '?'} size="md" className="h-12 w-12" />
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-baseline justify-between gap-2">
+                              <p className={`truncate text-[15px] text-ink ${unread ? 'font-semibold' : 'font-medium'}`}>
+                                {conv.otherProfile?.name ?? 'Bruin'}
+                              </p>
+                              {conv.lastMessage && (
+                                <span className="shrink-0 text-xs text-ink-subtle">{shortTime(conv.lastMessage.created_at)}</span>
+                              )}
+                            </div>
+                            <div className="mt-0.5 flex min-w-0 items-center gap-1.5">
+                              <RoleBadge role={conv.myRole} />
+                              <p className="truncate text-[13px] text-ink-subtle">{conv.listings?.address ?? 'Listing'}</p>
+                            </div>
+                            <div className="mt-0.5 flex items-center gap-2">
+                              <p className={`truncate text-sm ${unread ? 'font-medium text-ink' : 'text-ink-subtle'}`}>
+                                {lastIsMine && <span className="text-ink-faint">You: </span>}
+                                {conv.lastMessage?.text ?? 'No messages yet'}
+                              </p>
+                              {unread && <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-brand" aria-label="Unread" />}
+                            </div>
+                          </div>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : conversations.length > 0 ? (
+                <div className="px-6 py-16 text-center">
+                  <p className="text-[15px] font-medium text-ink">
+                    {roleFilter === 'lister' ? 'No one has messaged about your listings yet' : 'You haven’t messaged any listers yet'}
+                  </p>
+                  <button onClick={() => setRoleFilter('all')} className="mt-3 text-sm font-semibold text-ink underline underline-offset-4">
+                    Show all conversations
+                  </button>
+                </div>
+              ) : (
+                <div className="flex flex-col items-center px-6 py-20 text-center">
+                  <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-brand-subtle">
+                    <Icon name="message" size={28} className="text-brand" strokeWidth={1.9} />
+                  </div>
+                  <h2 className="title">No messages yet</h2>
+                  <p className="mt-2 text-[15px] text-ink-subtle">
+                    When you message a lister, the conversation shows up here.
+                  </p>
+                  <Link href="/" className="btn-primary mt-6">
+                    Browse listings
+                  </Link>
+                </div>
+              )}
+            </div>
+          </aside>
 
-      <div className="fixed bottom-20 left-0 right-0 px-4 py-3 bg-background/90 backdrop-blur-sm border-t border-borderLight app-container z-30">
-        <div className="flex items-center gap-2">
-          <input
-            type="text"
-            value={messageText}
-            onChange={(e) => setMessageText(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-            placeholder="Type a message..."
-            className="flex-1 bg-white border border-border rounded-full px-4 py-2.5 text-body text-darkSlate placeholder:text-lightSlate focus:outline-none focus:ring-0 focus:border-uclaBlue"
-          />
-          <button
-            onClick={handleSend}
-            disabled={!messageText.trim()}
-            className="bg-uclaBlue text-white rounded-full p-2.5 hover:bg-[#25579e] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            <Icon name="chevron.right" size={20} className="text-white" />
-          </button>
+          {/* Thread */}
+          <section className={`min-h-0 min-w-0 flex-1 flex-col ${selectedId ? 'flex' : 'hidden md:flex'}`}>
+            {selectedConv ? (
+              <>
+                <div className="flex h-16 shrink-0 items-center gap-3 border-b border-line md:px-5">
+                  <button onClick={handleBack} className="icon-btn -ml-2 md:hidden" aria-label="Back to conversations">
+                    <Icon name="arrow.left" size={20} />
+                  </button>
+                  <Avatar name={selectedConv.otherProfile?.name ?? '?'} size="sm" className="h-10 w-10" />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1">
+                      <p className="truncate text-[15px] font-semibold text-ink">{selectedConv.otherProfile?.name ?? 'Bruin'}</p>
+                      {selectedConv.otherProfile?.verified_ucla && (
+                        <Icon name="checkmark.seal.fill" size={15} className="shrink-0 text-brand" />
+                      )}
+                    </div>
+                    <p className="truncate text-[13px] text-ink-subtle">
+                      {selectedConv.myRole === 'lister' ? 'Interested in your place' : 'Lister of the place you asked about'}
+                    </p>
+                  </div>
+                  <Link href={`/listing/${selectedConv.listing_id}`} className="btn-secondary btn-sm hidden rounded-full sm:inline-flex">
+                    View listing
+                  </Link>
+                </div>
+
+                <div className="min-h-0 flex-1 space-y-2 overflow-y-auto py-6 md:px-6">
+                  <Link
+                    href={`/listing/${selectedConv.listing_id}`}
+                    className="mx-auto mb-6 flex max-w-md items-center gap-3 rounded-2xl border border-line p-3 transition-colors hover:bg-surface"
+                  >
+                    {selectedConv.listings?.images?.[0] ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={selectedConv.listings.images[0]} alt="" className="h-14 w-14 shrink-0 rounded-xl object-cover" />
+                    ) : (
+                      <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-surface">
+                        <Icon name="house" size={20} className="text-ink-faint" />
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <RoleBadge role={selectedConv.myRole} />
+                      <p className="mt-1 text-[13px] leading-5 text-ink-muted">
+                        {selectedConv.myRole === 'lister' ? (
+                          <>
+                            <span className="font-semibold text-ink">{selectedConv.otherProfile?.name ?? 'A Bruin'}</span> reached out about{' '}
+                            <span className="font-semibold text-ink">your place</span> at {selectedConv.listings?.address ?? 'your listing'}
+                          </>
+                        ) : (
+                          <>
+                            <span className="font-semibold text-ink">You</span> reached out to{' '}
+                            {selectedConv.otherProfile?.name ?? 'the lister'} about{' '}
+                            <span className="font-semibold text-ink">their place</span> at {selectedConv.listings?.address ?? 'their listing'}
+                          </>
+                        )}
+                        {selectedConv.listings?.price ? <> · {formatPrice(selectedConv.listings.price)}/mo</> : null}
+                      </p>
+                    </div>
+                    <Icon name="chevron.right" size={16} className="shrink-0 text-ink-faint" />
+                  </Link>
+                  {msgsLoading ? (
+                    <div className="py-8 text-center">
+                      <div className="mx-auto h-6 w-6 animate-spin rounded-full border-2 border-line border-t-ink" />
+                    </div>
+                  ) : (
+                    messages.map((message) => {
+                      const isMine = message.senderId === supabaseUser?.id || message.senderId === 'me';
+                      return (
+                        <div key={message.id} className={`flex ${isMine ? 'justify-end' : 'justify-start'}`}>
+                          <div
+                            className={`max-w-[78%] rounded-3xl px-4 py-2.5 ${
+                              isMine ? 'rounded-br-lg bg-brand text-white' : 'rounded-bl-lg bg-surface text-ink'
+                            }`}
+                          >
+                            <p className="whitespace-pre-wrap break-words text-[15px] leading-6">{message.text}</p>
+                            <span className={`mt-0.5 block text-[11px] ${isMine ? 'text-white/70' : 'text-ink-subtle'}`}>
+                              {new Date(message.timestamp).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                  <div ref={messagesEndRef} />
+                </div>
+
+                <div className="shrink-0 border-t border-line py-3 pb-safe md:px-5 md:pb-3">
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      handleSend();
+                    }}
+                    className="flex items-center gap-2 rounded-full border border-line bg-white py-1.5 pl-5 pr-1.5 focus-within:border-ink"
+                  >
+                    <input
+                      type="text"
+                      value={messageText}
+                      onChange={(e) => setMessageText(e.target.value)}
+                      placeholder="Write a message…"
+                      aria-label="Message"
+                      className="min-w-0 flex-1 bg-transparent text-ink placeholder:text-ink-faint focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      disabled={!messageText.trim()}
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand text-white transition-colors hover:bg-brand-hover disabled:bg-line disabled:text-ink-faint"
+                      aria-label="Send"
+                    >
+                      <Icon name="send" size={17} />
+                    </button>
+                  </form>
+                </div>
+              </>
+            ) : (
+              <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
+                <Icon name="message" size={36} className="text-ink-faint" strokeWidth={1.5} />
+                <p className="mt-3 text-[15px] font-medium text-ink">Select a conversation</p>
+                <p className="text-sm text-ink-subtle">Your chats with listers and renters appear on the left.</p>
+              </div>
+            )}
+          </section>
         </div>
       </div>
 
-      <BottomNav />
+      {!selectedId && <BottomNav />}
     </div>
   );
 }

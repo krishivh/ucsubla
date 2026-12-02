@@ -31,74 +31,42 @@ export default function RangeSlider({
     setLocalValue(value);
   }, [value]);
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const newValue = Number(e.target.value);
-    setLocalValue(newValue);
-  };
-
-  const handleMouseUp = () => {
-    onChange(localValue);
-  };
-
+  const commit = () => onChange(localValue);
   const percentage = ((localValue - min) / (max - min)) * 100;
 
   return (
-    <div className="space-y-1">
+    <div>
       {label && (
-        <div className="flex items-center justify-between">
-          <h3 className="text-h2 text-darkSlate">{label}</h3>
-          <p className="text-body text-[#94A3B8]">{formatValue(localValue)}</p>
+        <div className="mb-4 flex items-baseline justify-between gap-4">
+          <p className="text-sm font-semibold text-ink">{label}</p>
+          <p className="text-sm font-medium text-ink-muted tabular-nums">{formatValue(localValue)}</p>
         </div>
       )}
 
-      {/* Slider */}
-      <div className="relative pt-2 pb-4">
-        <input
-          type="range"
-          min={min}
-          max={max}
-          step={step}
-          value={localValue}
-          onChange={handleChange}
-          onMouseUp={handleMouseUp}
-          onTouchEnd={handleMouseUp}
-          className="w-full h-1 bg-gray-200 rounded-lg appearance-none cursor-pointer slider-thumb"
-          style={{
-            background: `linear-gradient(to right, #2d68c4 0%, #2d68c4 ${percentage}%, #e5e7eb ${percentage}%, #e5e7eb 100%)`,
-          }}
-        />
-      </div>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={localValue}
+        onChange={(e) => setLocalValue(Number(e.target.value))}
+        onMouseUp={commit}
+        onTouchEnd={commit}
+        onKeyUp={commit}
+        onBlur={commit}
+        aria-label={label}
+        className="range"
+        style={{
+          background: `linear-gradient(to right, #111418 0%, #111418 ${percentage}%, #E6E8EB ${percentage}%, #E6E8EB 100%)`,
+        }}
+      />
 
-      {/* Min/Max labels */}
       {(minLabel || maxLabel) && (
-        <div className="flex items-center justify-between text-small text-slateGray">
+        <div className="mt-3 flex items-center justify-between text-xs text-ink-subtle">
           <span>{minLabel || min}</span>
           <span>{maxLabel || `${max}+`}</span>
         </div>
       )}
-
-      <style jsx>{`
-        .slider-thumb::-webkit-slider-thumb {
-          appearance: none;
-          width: 12px;
-          height: 12px;
-          border-radius: 50%;
-          background: white;
-          border: 2px solid #2d68c4;
-          cursor: pointer;
-          box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
-        }
-
-        .slider-thumb::-moz-range-thumb {
-          width: 12px;
-          height: 12px;
-          border-radius: 50%;
-          background: white;
-          border: 2px solid #2d68c4;
-          cursor: pointer;
-          box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
-        }
-      `}</style>
     </div>
   );
 }

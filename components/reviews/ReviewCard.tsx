@@ -8,62 +8,55 @@ interface ReviewCardProps {
   review: Review;
 }
 
+const sourceMeta: Record<Review['source'], { label: string; color: string; letter: string }> = {
+  reddit: { label: 'Reddit', color: '#FF4500', letter: 'r/' },
+  yelp: { label: 'Yelp', color: '#D32323', letter: 'Y' },
+  bruinwalk: { label: 'Bruinwalk', color: '#2774AE', letter: 'B' },
+};
+
 export default function ReviewCard({ review }: ReviewCardProps) {
   const [isExpanded, setIsExpanded] = useState(false);
-  const maxLength = 100;
+  const maxLength = 160;
   const shouldTruncate = review.text.length > maxLength;
-  const displayText = isExpanded || !shouldTruncate
-    ? review.text
-    : `${review.text.substring(0, maxLength)}...`;
+  const displayText = isExpanded || !shouldTruncate ? review.text : `${review.text.substring(0, maxLength).trimEnd()}…`;
+  const meta = sourceMeta[review.source] ?? sourceMeta.bruinwalk;
 
-    const sourceLabel = review.source === 'reddit' ? 'Reddit' : review.source === 'yelp' ? 'Yelp' : 'Bruinwalk';
   return (
-    <div className="card shadow-minimal p-4">
-      {/* Source header */}
-      <div className="flex items-center justify-between mb-3">
-        <div className="flex items-center gap-2">
-        {review.source === 'reddit' ? (
-            <img src="https://www.redditstatic.com/desktop2x/img/favicon/android-icon-192x192.png" alt="Reddit" className="w-6 h-6 rounded-full" />
-          ) : review.source === 'yelp' ? (
-            <img src="https://www.yelp.com/favicon.ico" alt="Yelp" className="w-6 h-6" />
-          ) : (
-            <div className="w-6 h-6 rounded-full bg-blue-500 flex items-center justify-center">
-              <span className="text-white text-xs font-bold">B</span>
-            </div>
-          )}
-          <div className="flex flex-col">
-            <span className="text-small text-darkSlate font-medium">
-                {sourceLabel}
-              </span>
-            <a
-              href={review.sourceUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-tiny text-uclaBlue hover:underline"
-            >
-              View on {sourceLabel}
-            </a>
-          </div>
+    <div className="card p-5">
+      <div className="mb-3 flex items-center gap-3">
+        <div
+          className="flex h-9 w-9 items-center justify-center rounded-full text-xs font-bold text-white"
+          style={{ background: meta.color }}
+          aria-hidden="true"
+        >
+          {meta.letter}
         </div>
-        <span className="text-small text-slateGray">
-          {formatTimestamp(review.timestamp)}
-        </span>
+        <div className="min-w-0">
+          <p className="truncate text-sm font-semibold text-ink">{review.sourceName || meta.label}</p>
+          <p className="text-[13px] text-ink-subtle">{formatTimestamp(review.timestamp)}</p>
+        </div>
       </div>
 
-      {/* Review text */}
-      <p className="text-body text-slateGray leading-relaxed">
-        &quot;{displayText}&quot;
-      </p>
+      <p className="text-[15px] leading-6 text-ink-muted">{displayText}</p>
 
-      {/* Read more button */}
-      {shouldTruncate && (
-        <button
-          onClick={() => setIsExpanded(!isExpanded)}
-          className="text-small text-uclaBlue font-medium mt-2 hover:underline"
+      <div className="mt-3 flex items-center gap-4">
+        {shouldTruncate && (
+          <button
+            onClick={() => setIsExpanded(!isExpanded)}
+            className="text-sm font-semibold text-ink underline underline-offset-4"
+          >
+            {isExpanded ? 'Show less' : 'Read more'}
+          </button>
+        )}
+        <a
+          href={review.sourceUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-sm font-medium text-ink-subtle underline-offset-4 hover:text-ink hover:underline"
         >
-          {isExpanded ? 'Show less' : 'Read more'}
-        </button>
-      )}
+          View on {meta.label} ↗
+        </a>
+      </div>
     </div>
   );
 }

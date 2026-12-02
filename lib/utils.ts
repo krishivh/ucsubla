@@ -7,8 +7,8 @@ export function formatPrice(price: number): string {
 
 // Format date range for listing cards
 export function formatDateRange(moveInDate: string, moveOutDate: string): string {
-  const moveIn = new Date(moveInDate);
-  const moveOut = new Date(moveOutDate);
+  const moveIn = parseLocalDate(moveInDate);
+  const moveOut = parseLocalDate(moveOutDate);
 
   const formatDate = (date: Date) => {
     const month = date.toLocaleDateString('en-US', { month: 'short' });
@@ -16,7 +16,20 @@ export function formatDateRange(moveInDate: string, moveOutDate: string): string
     return `${month} ${day}`;
   };
 
-  return `${formatDate(moveIn)} - ${formatDate(moveOut)}`;
+  return `${formatDate(moveIn)} – ${formatDate(moveOut)}`;
+}
+
+// Parse a YYYY-MM-DD string as a local calendar date (new Date('2026-06-10') is UTC
+// midnight, which renders as the previous day in US time zones).
+export function parseLocalDate(value: string): Date {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return new Date(value);
+}
+
+// "Jun 10, 2026"
+export function formatLongDate(value: string): string {
+  return parseLocalDate(value).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
 // Format timestamp for reviews and messages
@@ -83,10 +96,30 @@ export function filterListings(listings: Listing[], filters: FilterState): Listi
     if (filters.amenities.hotTub && !listing.amenities.hotTub) return false;
     if (filters.amenities.accessible && !listing.amenities.accessible) return false;
     if (filters.amenities.parking && listing.amenities.parking !== filters.amenities.parking) return false;
+    if (filters.amenities.groundFloor && !listing.amenities.groundFloor) return false;
+
+    // The filter sheet stores parking choices as boolean keys ("covered", "garage")
+    const parkingKeys = (['covered', 'garage'] as const).filter(
+      k => (filters.amenities as Record<string, unknown>)[k]
+    );
+    if (parkingKeys.length > 0 && !parkingKeys.some(k => listing.amenities.parking === k)) return false;
 
     return true;
   });
 }
+
+export const DEFAULT_FILTERS: FilterState = {
+  verifiedOnly: false,
+  moveInDate: null,
+  moveOutDate: null,
+  quarters: [],
+  maxRent: 4000,
+  maxDistance: 4,
+  roomTypes: [],
+  bathroomTypes: [],
+  roommatePreferences: [],
+  amenities: {},
+};
 
 // Count active filters
 export function countActiveFilters(filters: FilterState): number {

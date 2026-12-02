@@ -6,15 +6,93 @@ import RangeSlider from './RangeSlider';
 import ToggleSwitch from './ToggleSwitch';
 import ChipGroup from './ChipGroup';
 import { quarterToDates } from '@/lib/quarterDates';
-import { formatPrice, countActiveFilters } from '@/lib/utils';
-import type { FilterState, Quarter, RoomType, BathroomType, RoommatePreference } from '@/lib/types';
+import { formatPrice, filterListings, DEFAULT_FILTERS } from '@/lib/utils';
+import type { FilterState, Listing, Quarter, RoomType, BathroomType, RoommatePreference } from '@/lib/types';
 
 interface FilterModalProps {
   isOpen: boolean;
   onClose: () => void;
   filters: FilterState;
   onApply: (filters: FilterState) => void;
+  /** All listings currently loaded — used to show a live result count for the draft filters. */
+  listings?: Listing[];
   resultCount: number;
+}
+
+const quarterOptions = [
+  { value: 'spring', label: 'Spring 2026' },
+  { value: 'summer', label: 'Summer 2026' },
+  { value: 'fall', label: 'Fall 2026' },
+  { value: 'winter', label: 'Winter 2027' },
+];
+
+const roomTypeOptions = [
+  { value: 'single', label: 'Single', icon: <Icon name="person" size={16} /> },
+  { value: 'double', label: 'Double', icon: <Icon name="person.2" size={16} /> },
+  { value: 'triple+', label: 'Triple+', icon: <Icon name="person.3" size={16} /> },
+];
+
+const bathroomOptions = [
+  { value: 'private', label: 'Private' },
+  { value: 'shared', label: 'Shared' },
+];
+
+const roommateOptions = [
+  { value: 'male', label: 'Male' },
+  { value: 'female', label: 'Female' },
+  { value: 'coed', label: 'Co-ed' },
+];
+
+const amenityGroups: { label: string; items: { key: string; label: string; icon: string }[] }[] = [
+  {
+    label: 'Essentials',
+    items: [
+      { key: 'furnished', label: 'Furnished', icon: 'sofa' },
+      { key: 'internet', label: 'Internet', icon: 'wifi' },
+      { key: 'ac', label: 'AC', icon: 'ac' },
+    ],
+  },
+  {
+    label: 'Appliances',
+    items: [
+      { key: 'fridge', label: 'Fridge', icon: 'fridge' },
+      { key: 'microwave', label: 'Microwave', icon: 'microwave' },
+      { key: 'dishwasher', label: 'Dishwasher', icon: 'dishwasher' },
+      { key: 'laundryInUnit', label: 'In-unit laundry', icon: 'laundry' },
+      { key: 'laundryOnSite', label: 'On-site laundry', icon: 'laundry' },
+    ],
+  },
+  {
+    label: 'Building',
+    items: [
+      { key: 'fitnessCenter', label: 'Fitness center', icon: 'fitness' },
+      { key: 'pool', label: 'Pool', icon: 'pool' },
+      { key: 'hotTub', label: 'Hot tub / spa', icon: 'bath' },
+    ],
+  },
+  {
+    label: 'Parking',
+    items: [
+      { key: 'covered', label: 'Covered', icon: 'car' },
+      { key: 'garage', label: 'Garage', icon: 'car' },
+    ],
+  },
+  {
+    label: 'Accessibility',
+    items: [
+      { key: 'accessible', label: 'Wheelchair accessible', icon: 'accessible' },
+      { key: 'groundFloor', label: 'Ground floor', icon: 'building' },
+    ],
+  },
+];
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="py-7 first:pt-2">
+      <h3 className="mb-5 text-lg font-semibold tracking-[-0.01em] text-ink">{title}</h3>
+      {children}
+    </section>
+  );
 }
 
 export default function FilterModal({
@@ -22,167 +100,84 @@ export default function FilterModal({
   onClose,
   filters: initialFilters,
   onApply,
+  listings,
   resultCount,
 }: FilterModalProps) {
   const [filters, setFilters] = useState<FilterState>(initialFilters);
 
   useEffect(() => {
     setFilters(initialFilters);
-  }, [initialFilters]);
+  }, [initialFilters, isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    document.addEventListener('keydown', onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
-  const handleReset = () => {
-    const resetFilters: FilterState = {
-      verifiedOnly: false,
-      moveInDate: null,
-      moveOutDate: null,
-      quarters: [],
-      maxRent: 4000,
-      maxDistance: 4,
-      roomTypes: [],
-      bathroomTypes: [],
-      roommatePreferences: [],
-      amenities: {},
-    };
-    setFilters(resetFilters);
-  };
+  const draftCount = listings ? filterListings(listings, filters).length : resultCount;
 
   const handleApply = () => {
     onApply(filters);
     onClose();
   };
 
-  const quarterOptions = [
-    { value: 'spring', label: 'Spring 2026' },
-    { value: 'summer', label: 'Summer 2026' },
-    { value: 'fall', label: 'Fall 2026' },
-    { value: 'winter', label: 'Winter 2027' },
-  ];
-
-  const roomTypeOptions = [
-    { value: 'single', label: 'Single', icon: <Icon name="person" size={18} /> },
-    { value: 'double', label: 'Double', icon: <Icon name="person.2" size={18} /> },
-    { value: 'triple+', label: 'Triple+', icon: <Icon name="person.3" size={18} /> },
-  ];
-
-  const bathroomOptions = [
-    { value: 'private', label: 'Private' },
-    { value: 'shared', label: 'Shared' },
-  ];
-
-  const roommateOptions = [
-    { value: 'male', label: 'Male' },
-    { value: 'female', label: 'Female' },
-    { value: 'coed', label: 'Co-Ed' },
-  ];
-
-  const essentialOptions = [
-    { key: 'furnished', label: 'Furnished' },
-    { key: 'internet', label: 'Internet' },
-    { key: 'ac', label: 'AC' },
-  ];
-
-  const applianceOptions = [
-    { key: 'fridge', label: 'Fridge' },
-    { key: 'microwave', label: 'Microwave' },
-    { key: 'dishwasher', label: 'Dishwasher' },
-    { key: 'laundryInUnit', label: 'In-Unit Laundry' },
-    { key: 'laundryOnSite', label: 'On-Site Laundry' },
-  ];
-
-  const amenityOptions = [
-    { key: 'fitnessCenter', label: 'Fitness Center' },
-    { key: 'pool', label: 'Pool' },
-    { key: 'hotTub', label: 'Hot Tub/Spa' },
-  ];
-
-  const parkingOptions = [
-    { key: 'covered', label: 'Covered' },
-    { key: 'garage', label: 'Garage' },
-  ];
-
-  const accessibilityOptions = [
-    { key: 'accessible', label: 'Wheelchair Accessible' },
-    { key: 'groundFloor', label: 'Ground Floor' },
-  ];
-
   const toggleAmenity = (key: string) => {
     setFilters((prev) => ({
       ...prev,
-      amenities: {
-        ...prev.amenities,
-        [key]: !prev.amenities[key as keyof typeof prev.amenities],
-      },
+      amenities: { ...prev.amenities, [key]: !prev.amenities[key as keyof typeof prev.amenities] },
     }));
   };
 
   return (
-    <div className="fixed inset-0 bg-background z-[1001] overflow-y-auto animate-slideUp">
-      <div className="min-h-screen pb-28">
+    <div
+      className="fixed inset-0 z-[60] flex items-end justify-center bg-black/40 animate-overlay md:items-center md:p-6"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="filters-title"
+        onClick={(e) => e.stopPropagation()}
+        className="flex h-[100dvh] w-full flex-col bg-white animate-slideUp md:h-auto md:max-h-[88vh] md:max-w-[680px] md:rounded-3xl md:shadow-float"
+      >
         {/* Header */}
-        <div className="sticky top-0 bg-[#F8FAFC] border-b-[1.5px] border-[#E2E8F0] z-10 safe-area-top">
-          <div className="flex items-center justify-between px-5 py-3">
-            <button
-              onClick={handleReset}
-              className="text-h3 text-uclaBlue font-medium"
-            >
-              Reset
-            </button>
-            <h1 className="text-h1 text-darkSlate">Filters</h1>
-            <button
-              onClick={onClose}
-              className="p-1"
-            >
-              <Icon name="xmark" size={20} className="text-slateGray" />
-            </button>
-          </div>
+        <div className="safe-top relative flex h-16 shrink-0 items-center justify-center border-b border-line px-4">
+          <button onClick={onClose} className="icon-btn absolute left-3" aria-label="Close filters">
+            <Icon name="xmark" size={20} />
+          </button>
+          <h2 id="filters-title" className="text-base font-semibold text-ink">
+            Filters
+          </h2>
         </div>
 
-        {/* Content */}
-        <div className="px-5 py-6 space-y-6">
-          {/* Verified UCLA Toggle */}
-          <ToggleSwitch
-            checked={filters.verifiedOnly}
-            onChange={(checked) => setFilters({ ...filters, verifiedOnly: checked })}
-            label="Verified Listings Only"
-            description="Only show student-verified posts"
-            icon={<Icon name="checkmark.seal.fill" size={24} className="text-uclaBlue" />}
-          />
+        {/* Body */}
+        <div className="flex-1 divide-y divide-line overflow-y-auto px-6 md:px-8">
+          <Section title="Trust">
+            <ToggleSwitch
+              checked={filters.verifiedOnly}
+              onChange={(checked) => setFilters({ ...filters, verifiedOnly: checked })}
+              label="Verified Bruins only"
+              description="Listers who confirmed a UCLA email"
+              icon={<Icon name="checkmark.seal.fill" size={20} className="text-brand" />}
+            />
+          </Section>
 
-          {/* Availability Section */}
-          <div className="space-y-4">
-            <h2 className="text-h2 text-darkSlate">Availability</h2>
-
-            {/* Date inputs */}
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="text-small text-slateGray block mb-2">Move In</label>
-                <input
-                  type="date"
-                  value={filters.moveInDate || ''}
-                  onChange={(e) => setFilters({ ...filters, moveInDate: e.target.value || null })}
-                  className="w-full bg-white border border-border rounded-lg px-4 py-3 text-body text-slateGray"
-                />
-              </div>
-              <div>
-                <label className="text-small text-slateGray block mb-2">Move Out</label>
-                <input
-                  type="date"
-                  value={filters.moveOutDate || ''}
-                  onChange={(e) => setFilters({ ...filters, moveOutDate: e.target.value || null })}
-                  className="w-full bg-white border border-border rounded-lg px-4 py-3 text-body text-slateGray"
-                />
-              </div>
-            </div>
-
-            {/* Quarter chips */}
+          <Section title="When">
             <ChipGroup
               options={quarterOptions}
               selected={filters.quarters}
               onChange={(quarters) => {
                 const typedQuarters = quarters as Quarter[];
-                const newlyAdded = typedQuarters.find(q => !filters.quarters.includes(q));
+                const newlyAdded = typedQuarters.find((q) => !filters.quarters.includes(q));
                 let moveIn = filters.moveInDate;
                 let moveOut = filters.moveOutDate;
                 if (newlyAdded) {
@@ -199,165 +194,124 @@ export default function FilterModal({
                 setFilters({ ...filters, quarters: typedQuarters, moveInDate: moveIn, moveOutDate: moveOut });
               }}
             />
-          </div>
-
-          {/* Budget */}
-          <RangeSlider
-            min={600}
-            max={4000}
-            step={50}
-            value={filters.maxRent}
-            onChange={(maxRent) => setFilters({ ...filters, maxRent })}
-            formatValue={(v) => `${formatPrice(v)}/mo max`}
-            label="Maximum Rent"
-            minLabel="$600"
-            maxLabel="$4,000+"
-          />
-
-          {/* Distance */}
-          <RangeSlider
-            min={0.1}
-            max={4}
-            step={0.1}
-            value={filters.maxDistance}
-            onChange={(maxDistance) => setFilters({ ...filters, maxDistance })}
-            formatValue={(v) => `Within ${v.toFixed(1)} miles`}
-            label="Distance from Campus"
-            minLabel="0.1 miles"
-            maxLabel="4 miles"
-          />
-
-          {/* Room Details */}
-          <div className="space-y-6">
-            <ChipGroup
-              label="Room Type"
-              options={roomTypeOptions}
-              selected={filters.roomTypes}
-              onChange={(roomTypes) => setFilters({ ...filters, roomTypes: roomTypes as RoomType[] })}
-            />
-
-            <ChipGroup
-              label="Bathroom"
-              options={bathroomOptions}
-              selected={filters.bathroomTypes}
-              onChange={(bathroomTypes) => setFilters({ ...filters, bathroomTypes: bathroomTypes as BathroomType[] })}
-            />
-          </div>
-
-          {/* Roommate Preference */}
-          <ChipGroup
-            label="Roommate Preference"
-            options={roommateOptions}
-            selected={filters.roommatePreferences}
-            onChange={(roommatePreferences) => setFilters({ ...filters, roommatePreferences: roommatePreferences as RoommatePreference[] })}
-          />
-
-          {/* Essentials */}
-          <div className="space-y-4">
-            <h3 className="text-h2 text-darkSlate">Essentials</h3>
-            <div className="flex flex-wrap gap-2">
-              {essentialOptions.map((option) => (
-                <button
-                  key={option.key}
-                  onClick={() => toggleAmenity(option.key)}
-                  className={`px-4 py-2.5 rounded-xl border transition-colors ${
-                    filters.amenities[option.key as keyof typeof filters.amenities]
-                      ? 'bg-uclaBlue/10 border-uclaBlue text-uclaBlue font-medium'
-                      : 'bg-white border-gray-300 text-slateGray hover:border-gray-400'
-                  }`}
-                >
-                  <span className="text-body">{option.label}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Appliances */}
-          <div className="space-y-4">
-            <h3 className="text-h2 text-darkSlate">Appliances</h3>
-            <div className="flex flex-wrap gap-2">
-              {applianceOptions.map((option) => (
-                <button
-                  key={option.key}
-                  onClick={() => toggleAmenity(option.key)}
-                  className={`px-4 py-2.5 rounded-xl border transition-colors ${
-                    filters.amenities[option.key as keyof typeof filters.amenities]
-                      ? 'bg-uclaBlue/10 border-uclaBlue text-uclaBlue font-medium'
-                      : 'bg-white border-gray-300 text-slateGray hover:border-gray-400'
-                  }`}
-                >
-                  <span className="text-body">{option.label}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Amenities */}
-          <div className="space-y-4">
-            <h3 className="text-h2 text-darkSlate">Amenities</h3>
-            <div className="flex flex-wrap gap-2">
-              {amenityOptions.map((option) => (
-                <button
-                  key={option.key}
-                  onClick={() => toggleAmenity(option.key)}
-                  className={`px-4 py-2.5 rounded-xl border transition-colors ${
-                    filters.amenities[option.key as keyof typeof filters.amenities]
-                      ? 'bg-uclaBlue/10 border-uclaBlue text-uclaBlue font-medium'
-                      : 'bg-white border-gray-300 text-slateGray hover:border-gray-400'
-                  }`}
-                >
-                  <span className="text-body">{option.label}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Parking */}
-          <div className="space-y-4">
-            <h3 className="text-h2 text-darkSlate">Parking</h3>
-            <div className="flex flex-wrap gap-2">
-              {parkingOptions.map((option) => (
-                <button
-                  key={option.key}
-                  onClick={() => toggleAmenity(option.key)}
-                  className={`px-4 py-2.5 rounded-xl border transition-colors ${
-                    filters.amenities[option.key as keyof typeof filters.amenities]
-                      ? 'bg-uclaBlue/10 border-uclaBlue text-uclaBlue font-medium'
-                      : 'bg-white border-gray-300 text-slateGray hover:border-gray-400'
-                  }`}
-                >
-                  <span className="text-body">{option.label}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Accessibility */}
-          <div className="space-y-4">
-            <h3 className="text-h2 text-darkSlate">Accessibility</h3>
-            <div className="bg-white border border-gray-100 rounded-lg p-4 space-y-4">
-              {accessibilityOptions.map((option) => (
-                <label key={option.key} className="flex items-center justify-between cursor-pointer">
-                  <span className="text-body text-slateGray">{option.label}</span>
-                  <input
-                    type="checkbox"
-                    checked={!!filters.amenities[option.key as keyof typeof filters.amenities]}
-                    onChange={() => toggleAmenity(option.key)}
-                    className="w-5 h-5 rounded border-gray-300 text-uclaBlue focus:ring-uclaBlue"
-                  />
+            <div className="mt-5 grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="f-move-in" className="mb-1.5 block text-xs font-semibold text-ink-subtle">
+                  Move in
                 </label>
+                <input
+                  id="f-move-in"
+                  type="date"
+                  value={filters.moveInDate || ''}
+                  onChange={(e) => setFilters({ ...filters, moveInDate: e.target.value || null })}
+                  className="input"
+                />
+              </div>
+              <div>
+                <label htmlFor="f-move-out" className="mb-1.5 block text-xs font-semibold text-ink-subtle">
+                  Move out
+                </label>
+                <input
+                  id="f-move-out"
+                  type="date"
+                  value={filters.moveOutDate || ''}
+                  onChange={(e) => setFilters({ ...filters, moveOutDate: e.target.value || null })}
+                  className="input"
+                />
+              </div>
+            </div>
+          </Section>
+
+          <Section title="Price & distance">
+            <div className="space-y-8">
+              <RangeSlider
+                min={600}
+                max={4000}
+                step={50}
+                value={filters.maxRent}
+                onChange={(maxRent) => setFilters({ ...filters, maxRent })}
+                formatValue={(v) => (v >= 4000 ? 'Any price' : `Up to ${formatPrice(v)}/mo`)}
+                label="Monthly rent"
+                minLabel="$600"
+                maxLabel="$4,000+"
+              />
+              <RangeSlider
+                min={0.1}
+                max={4}
+                step={0.1}
+                value={filters.maxDistance}
+                onChange={(maxDistance) => setFilters({ ...filters, maxDistance })}
+                formatValue={(v) => (v >= 4 ? 'Any distance' : `Within ${v.toFixed(1)} mi`)}
+                label="Distance from campus"
+                minLabel="0.1 mi"
+                maxLabel="4 mi"
+              />
+            </div>
+          </Section>
+
+          <Section title="Room">
+            <div className="space-y-6">
+              <ChipGroup
+                label="Room type"
+                options={roomTypeOptions}
+                selected={filters.roomTypes}
+                onChange={(roomTypes) => setFilters({ ...filters, roomTypes: roomTypes as RoomType[] })}
+              />
+              <ChipGroup
+                label="Bathroom"
+                options={bathroomOptions}
+                selected={filters.bathroomTypes}
+                onChange={(bathroomTypes) => setFilters({ ...filters, bathroomTypes: bathroomTypes as BathroomType[] })}
+              />
+              <ChipGroup
+                label="Roommates"
+                options={roommateOptions}
+                selected={filters.roommatePreferences}
+                onChange={(roommatePreferences) =>
+                  setFilters({ ...filters, roommatePreferences: roommatePreferences as RoommatePreference[] })
+                }
+              />
+            </div>
+          </Section>
+
+          <Section title="Amenities">
+            <div className="space-y-6">
+              {amenityGroups.map((group) => (
+                <div key={group.label}>
+                  <p className="label">{group.label}</p>
+                  <div className="flex flex-wrap gap-2">
+                    {group.items.map((option) => {
+                      const on = !!filters.amenities[option.key as keyof typeof filters.amenities];
+                      return (
+                        <button
+                          key={option.key}
+                          type="button"
+                          onClick={() => toggleAmenity(option.key)}
+                          className={`chip ${on ? 'chip-active' : ''}`}
+                          aria-pressed={on}
+                        >
+                          <Icon name={option.icon} size={16} />
+                          {option.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               ))}
             </div>
-          </div>
+          </Section>
         </div>
 
-        {/* Apply Button (Fixed) */}
-        <div className="fixed bottom-0 left-0 right-0 p-6 pb-safe app-container">
+        {/* Footer */}
+        <div className="flex shrink-0 items-center justify-between gap-4 border-t border-line bg-white px-6 py-4 pb-safe md:rounded-b-3xl md:px-8 md:pb-4">
           <button
-            onClick={handleApply}
-            className="w-full btn-primary py-4 rounded-xl text-h3 shadow-elevated"
+            onClick={() => setFilters(DEFAULT_FILTERS)}
+            className="rounded-lg px-2 py-2 text-[15px] font-semibold text-ink underline underline-offset-4 hover:bg-surface"
           >
-            Apply Filters ({resultCount})
+            Clear all
+          </button>
+          <button onClick={handleApply} className="btn-dark btn-lg min-w-[180px]">
+            Show {draftCount} {draftCount === 1 ? 'place' : 'places'}
           </button>
         </div>
       </div>

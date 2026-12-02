@@ -5,9 +5,9 @@ import { useRouter } from 'next/navigation';
 import Icon from '@/components/common/Icon';
 import ChipGroup from '@/components/filters/ChipGroup';
 import RangeSlider from '@/components/filters/RangeSlider';
-import BottomNav from '@/components/layout/BottomNav';
+import { FlowHeader, FormSection, Field, FieldError, AmenityPicker, PhotoTile, PhotoDropzone, FormFooter } from '@/components/listing-form/FormParts';
 import { useAuth } from '@/lib/hooks/useAuth';
-import { formatPrice } from '@/lib/utils';
+import { formatDateRange } from '@/lib/utils';
 import { UCLA_QUARTERS, datestoQuarters, quarterToDates } from '@/lib/quarterDates';
 import type { Listing, Quarter, RoomType, BathroomType, RoommatePreference, ParkingType, Amenities } from '@/lib/types';
 
@@ -127,6 +127,12 @@ export default function CreateListingPage() {
     if (formData.moveInDate && formData.moveOutDate && formData.moveOutDate <= formData.moveInDate)
       newErrors.moveOutDate = 'Move-out date must be after move-in date';
     setErrors(newErrors);
+    const firstError = Object.keys(newErrors)[0];
+    if (firstError) {
+      const el = document.getElementById(firstError);
+      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      (el?.querySelector('input, textarea, button') as HTMLElement | null)?.focus({ preventScroll: true });
+    }
     return Object.keys(newErrors).length === 0;
   };
 
@@ -172,218 +178,157 @@ export default function CreateListingPage() {
     }
   };
 
-  const quarterOptions = Object.entries(UCLA_QUARTERS).map(([value, q]) => ({ value, label: q.label }));
+  const quarterOptions = Object.entries(UCLA_QUARTERS).map(([value, q]) => ({
+    value,
+    label: q.label,
+    hint: formatDateRange(q.moveIn, q.moveOut),
+  }));
   const roomTypeOptions = [
-    { value: 'single', label: 'Single', icon: <Icon name="person" size={18} /> },
-    { value: 'double', label: 'Double', icon: <Icon name="person.2" size={18} /> },
-    { value: 'triple+', label: 'Triple+', icon: <Icon name="person.3" size={18} /> },
+    { value: 'single', label: 'Single', icon: <Icon name="person" size={16} /> },
+    { value: 'double', label: 'Double', icon: <Icon name="person.2" size={16} /> },
+    { value: 'triple+', label: 'Triple+', icon: <Icon name="person.3" size={16} /> },
   ];
   const bathroomOptions = [{ value: 'private', label: 'Private' }, { value: 'shared', label: 'Shared' }];
   const roommateOptions = [{ value: 'male', label: 'Male' }, { value: 'female', label: 'Female' }, { value: 'coed', label: 'Co-Ed' }];
-  const parkingOptions = [{ value: 'covered', label: 'Covered' }, { value: 'garage', label: 'Garage' }];
+
+  const photoCount = formData.images.filter(Boolean).length;
 
   return (
-    <div className="min-h-screen pb-32 bg-background app-container">
-      <div className="blurHeaderCentered app-container">
-        <div className="blurHeaderCenteredContent">
-          <button onClick={() => router.back()} className="text-h3 text-uclaBlue font-medium">Cancel</button>
-          <h1 className="text-h1 text-darkSlate">Create Listing</h1>
-          <div className="w-[60px]" />
-        </div>
-      </div>
-      <div className="h-[52px]" style={{ marginTop: 'env(safe-area-inset-top)' }} />
+    <div className="min-h-[100dvh] bg-white pb-32">
+      <FlowHeader title="New listing" onCancel={() => router.back()} />
 
-      <form onSubmit={handleSubmit} className="px-5 py-6 space-y-6">
-        {/* Title */}
-        <div id="title">
-          <label className="block text-h2 text-darkSlate mb-2">Title <span className="text-red-600">*</span></label>
-          <input type="text" value={formData.title}
-            onChange={(e) => setFormData(p => ({ ...p, title: e.target.value }))}
-            placeholder="e.g., Male roommate summer 2026 single" maxLength={80}
-            className="w-full bg-white border border-border rounded-lg px-4 py-3 text-body text-darkSlate placeholder:text-lightSlate focus:outline-none focus:ring-2 focus:ring-uclaBlue" />
-          {errors.title && <p className="text-small text-red-600 mt-1">{errors.title}</p>}
+      <div className="page-narrow pt-8 md:max-w-3xl md:pt-12">
+        <div className="mb-10">
+          <p className="eyebrow text-brand">List your place</p>
+          <h1 className="display mt-2">Tell Bruins about your sublease</h1>
+          <p className="mt-3 max-w-xl text-[16px] leading-7 text-ink-subtle">
+            It takes about five minutes. Good photos and clear dates get the most messages.
+          </p>
         </div>
 
-        {/* Address */}
-        <div id="address">
-          <label className="block text-h2 text-darkSlate mb-2">Address <span className="text-red-600">*</span></label>
-          <input type="text" value={formData.address}
-            onChange={(e) => setFormData(p => ({ ...p, address: e.target.value }))}
-            placeholder="Street address (e.g., 625 Kelton Ave)"
-            className="w-full bg-white border border-border rounded-lg px-4 py-3 text-body text-darkSlate placeholder:text-lightSlate focus:outline-none focus:ring-2 focus:ring-uclaBlue" />
-          {errors.address && <p className="text-small text-red-600 mt-1">{errors.address}</p>}
-          <div className="mt-4">
+        <form onSubmit={handleSubmit} noValidate>
+          <FormSection title="The basics" description="Where it is and what to call it.">
+            <Field id="title" label="Listing title" required error={errors.title}
+              hint="Lead with the room and the quarter — e.g. “Single in 3BR on Kelton, Summer 2026”.">
+              <input id="title-input" type="text" value={formData.title}
+                onChange={(e) => setFormData(p => ({ ...p, title: e.target.value }))}
+                placeholder="Single room in Westwood — Summer 2026" maxLength={80} className="input" />
+            </Field>
+            <Field id="address" label="Street address" required error={errors.address}>
+              <input id="address-input" type="text" value={formData.address}
+                onChange={(e) => setFormData(p => ({ ...p, address: e.target.value }))}
+                placeholder="625 Kelton Ave" className="input" />
+            </Field>
             <RangeSlider min={0.1} max={4} step={0.1} value={formData.distanceFromCampus}
               onChange={(value) => setFormData(p => ({ ...p, distanceFromCampus: value }))}
-              formatValue={(v) => `${v.toFixed(1)} miles from campus`}
-              label="Distance from UCLA" minLabel="0.1 miles" maxLabel="4 miles" />
-          </div>
-        </div>
+              formatValue={(v) => `${v.toFixed(1)} mi`}
+              label="Distance to campus" minLabel="0.1 mi" maxLabel="4 mi" />
+          </FormSection>
 
-        {/* Room Details */}
-        <div className="space-y-6">
-          <div id="roomType">
-            <ChipGroup label="Room Type *" options={roomTypeOptions}
-              selected={formData.roomType ? [formData.roomType] : []}
-              onChange={(s) => setFormData(p => ({ ...p, roomType: s[0] as RoomType }))}
-              multiSelect={false} />
-            {errors.roomType && <p className="text-small text-red-600 mt-1">{errors.roomType}</p>}
-          </div>
-          <div id="bathroomType">
-            <ChipGroup label="Bathroom *" options={bathroomOptions}
-              selected={formData.bathroomType ? [formData.bathroomType] : []}
-              onChange={(s) => setFormData(p => ({ ...p, bathroomType: s[0] as BathroomType }))}
-              multiSelect={false} />
-            {errors.bathroomType && <p className="text-small text-red-600 mt-1">{errors.bathroomType}</p>}
-          </div>
-          <div id="roommatePreference">
-            <ChipGroup label="Roommate Preference *" options={roommateOptions}
-              selected={formData.roommatePreference ? [formData.roommatePreference] : []}
-              onChange={(s) => setFormData(p => ({ ...p, roommatePreference: s[0] as RoommatePreference }))}
-              multiSelect={false} />
-            {errors.roommatePreference && <p className="text-small text-red-600 mt-1">{errors.roommatePreference}</p>}
-          </div>
-        </div>
-
-        {/* Availability */}
-        <div className="space-y-4">
-          <h2 className="text-h2 text-darkSlate">Availability</h2>
-
-          {/* Quarter chips FIRST — selecting auto-fills dates */}
-          <div id="quarters">
-            <ChipGroup label="Quarter *" options={quarterOptions}
-              selected={formData.quarters} onChange={handleQuarterChange} multiSelect={true} />
-            {errors.quarters && <p className="text-small text-red-600 mt-1">{errors.quarters}</p>}
-            <p className="text-xs text-slateGray mt-1">Select a quarter to auto-fill dates, or enter dates below</p>
-          </div>
-
-          {/* Date inputs — changing auto-selects quarters */}
-          <div className="flex flex-col gap-4">
-            <div id="moveInDate">
-              <label className="block text-small text-slateGray mb-2">Move In <span className="text-red-600">*</span></label>
-              <input type="date" value={formData.moveInDate}
-                onChange={(e) => handleDateChange('moveInDate', e.target.value)}
-                className="w-full bg-white border border-border rounded-lg px-4 py-3 text-body text-slateGray" />
-              {errors.moveInDate && <p className="text-small text-red-600 mt-1">{errors.moveInDate}</p>}
+          <FormSection title="The room">
+            <div id="roomType" className="scroll-mt-24">
+              <ChipGroup label="Room type" required options={roomTypeOptions}
+                selected={formData.roomType ? [formData.roomType] : []}
+                onChange={(s) => setFormData(p => ({ ...p, roomType: s[0] as RoomType }))}
+                multiSelect={false} />
+              <FieldError message={errors.roomType} />
             </div>
-            <div id="moveOutDate">
-              <label className="block text-small text-slateGray mb-2">Move Out <span className="text-red-600">*</span></label>
-              <input type="date" value={formData.moveOutDate}
-                onChange={(e) => handleDateChange('moveOutDate', e.target.value)}
-                className="w-full bg-white border border-border rounded-lg px-4 py-3 text-body text-slateGray" />
-              {errors.moveOutDate && <p className="text-small text-red-600 mt-1">{errors.moveOutDate}</p>}
+            <div id="bathroomType" className="scroll-mt-24">
+              <ChipGroup label="Bathroom" required options={bathroomOptions}
+                selected={formData.bathroomType ? [formData.bathroomType] : []}
+                onChange={(s) => setFormData(p => ({ ...p, bathroomType: s[0] as BathroomType }))}
+                multiSelect={false} />
+              <FieldError message={errors.bathroomType} />
             </div>
-          </div>
-        </div>
+            <div id="roommatePreference" className="scroll-mt-24">
+              <ChipGroup label="Roommates" required options={roommateOptions}
+                selected={formData.roommatePreference ? [formData.roommatePreference] : []}
+                onChange={(s) => setFormData(p => ({ ...p, roommatePreference: s[0] as RoommatePreference }))}
+                multiSelect={false} />
+              <FieldError message={errors.roommatePreference} />
+            </div>
+          </FormSection>
 
-        {/* Pricing */}
-        <div id="price">
-          <h2 className="text-h2 text-darkSlate mb-3">Pricing</h2>
-          <label className="block text-body text-darkSlate font-medium mb-2">Monthly Rent <span className="text-red-600">*</span></label>
-          <div className="relative">
-            <span className="absolute left-4 top-1/2 -translate-y-1/2 text-body text-slateGray">$</span>
-            <input type="number" value={formData.price}
-              onChange={(e) => setFormData(p => ({ ...p, price: e.target.value }))}
-              placeholder="1,500" min={100} max={10000}
-              className="w-full bg-white border border-border rounded-lg pl-8 pr-4 py-3 text-body text-darkSlate placeholder:text-lightSlate focus:outline-none focus:ring-2 focus:ring-uclaBlue" />
-          </div>
-          {errors.price && <p className="text-small text-red-600 mt-1">{errors.price}</p>}
-        </div>
+          <FormSection title="Availability" description="Pick a quarter to fill in the dates, or set them yourself.">
+            <div id="quarters" className="scroll-mt-24">
+              <ChipGroup label="Quarter" required options={quarterOptions}
+                selected={formData.quarters} onChange={handleQuarterChange} multiSelect />
+              <FieldError message={errors.quarters} />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field id="moveInDate" label="Move in" required error={errors.moveInDate}>
+                <input id="moveInDate-input" type="date" value={formData.moveInDate}
+                  onChange={(e) => handleDateChange('moveInDate', e.target.value)} className="input" />
+              </Field>
+              <Field id="moveOutDate" label="Move out" required error={errors.moveOutDate}>
+                <input id="moveOutDate-input" type="date" value={formData.moveOutDate}
+                  onChange={(e) => handleDateChange('moveOutDate', e.target.value)} className="input" />
+              </Field>
+            </div>
+          </FormSection>
 
-        {/* Amenities */}
-        <div className="space-y-6">
-          <h2 className="text-h2 text-darkSlate">Amenities</h2>
-          {[
-            { label: 'Essentials', items: [{ key: 'furnished', label: 'Furnished' }, { key: 'internet', label: 'Internet' }, { key: 'ac', label: 'AC' }] },
-            { label: 'Appliances', items: [{ key: 'fridge', label: 'Fridge' }, { key: 'microwave', label: 'Microwave' }, { key: 'dishwasher', label: 'Dishwasher' }, { key: 'laundryInUnit', label: 'In-Unit Laundry' }, { key: 'laundryOnSite', label: 'On-Site Laundry' }] },
-            { label: 'Building', items: [{ key: 'fitnessCenter', label: 'Fitness Center' }, { key: 'pool', label: 'Pool' }, { key: 'hotTub', label: 'Hot Tub/Spa' }, { key: 'balcony', label: 'Balcony/Patio' }] },
-          ].map(section => (
-            <div key={section.label}>
-              <h3 className="text-body text-darkSlate font-medium mb-3">{section.label}</h3>
-              <div className="flex flex-wrap gap-2">
-                {section.items.map(item => (
-                  <button key={item.key} type="button" onClick={() => toggleAmenity(item.key as keyof Amenities)}
-                    className={`px-4 py-2.5 rounded-xl border transition-colors ${formData.amenities[item.key as keyof Amenities] ? 'bg-uclaBlue/10 border-uclaBlue text-uclaBlue font-medium' : 'bg-white border-gray-200 text-slateGray'}`}>
-                    <span className="text-body">{item.label}</span>
-                  </button>
-                ))}
+          <FormSection title="Price">
+            <Field id="price" label="Monthly rent" required error={errors.price} hint="Include utilities in the description if they’re extra.">
+              <div className="relative max-w-xs">
+                <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-subtle">$</span>
+                <input id="price-input" type="number" inputMode="numeric" value={formData.price}
+                  onChange={(e) => setFormData(p => ({ ...p, price: e.target.value }))}
+                  placeholder="1,500" min={100} max={10000} className="input pl-8 pr-16" />
+                <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-sm text-ink-subtle">/ month</span>
               </div>
-            </div>
-          ))}
-          <div>
-            <h3 className="text-body text-darkSlate font-medium mb-3">Parking</h3>
-            <div className="flex flex-wrap gap-2">
-              {parkingOptions.map(opt => (
-                <button key={opt.value} type="button"
-                  onClick={() => setFormData(p => ({ ...p, amenities: { ...p.amenities, parking: p.amenities.parking === opt.value ? null : opt.value as ParkingType } }))}
-                  className={`px-4 py-2.5 rounded-xl border transition-colors ${formData.amenities.parking === opt.value ? 'bg-uclaBlue/10 border-uclaBlue text-uclaBlue font-medium' : 'bg-white border-gray-200 text-slateGray'}`}>
-                  <span className="text-body">{opt.label}</span>
-                </button>
+            </Field>
+          </FormSection>
+
+          <FormSection title="Amenities" description="Select everything your place has.">
+            <AmenityPicker
+              amenities={formData.amenities}
+              onToggle={toggleAmenity}
+              onParkingChange={(parking) => setFormData(p => ({ ...p, amenities: { ...p.amenities, parking } }))}
+            />
+          </FormSection>
+
+          <FormSection id="images" title="Photos" description="Add up to 8. The first one is your cover photo.">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {imageFiles.length > 0 && formData.images.filter(Boolean).map((url, index) => (
+                <PhotoTile key={url} src={url} cover={index === 0} onRemove={() => removeImage(index)} />
               ))}
+              {imageFiles.length < 8 && <PhotoDropzone count={imageFiles.length} onFiles={handleImageUpload} />}
             </div>
-          </div>
-        </div>
+            <FieldError message={errors.images} />
+          </FormSection>
 
-        {/* Images */}
-        <div id="images">
-          <h2 className="text-h2 text-darkSlate mb-2">Images</h2>
-          <p className="text-small text-slateGray mb-3">Upload photos from your device (max 8)</p>
-          {imageFiles.length < 8 && (
-            <label className="block">
-              <input type="file" accept="image/*" multiple onChange={handleImageUpload} className="hidden" />
-              <div className="bg-white border-2 border-dashed border-border rounded-lg p-8 text-center cursor-pointer hover:border-uclaBlue transition-colors">
-                <Icon name="plus" size={32} className="text-slateGray mx-auto mb-2" />
-                <p className="text-body text-darkSlate font-medium mb-1">Upload Photos</p>
-                <p className="text-small text-slateGray">{imageFiles.length} of 8 photos uploaded</p>
-              </div>
-            </label>
+          <FormSection title="Description">
+            <Field id="description" label="About your place" required error={errors.description}>
+              <textarea id="description-input" value={formData.description}
+                onChange={(e) => setFormData(p => ({ ...p, description: e.target.value }))}
+                placeholder="The space, your roommates, the neighborhood, what’s included…" rows={7} maxLength={1000}
+                className="textarea" />
+              <p className="mt-1.5 text-right text-xs text-ink-faint tabular-nums">{formData.description.length}/1000</p>
+            </Field>
+          </FormSection>
+
+          {errors.submit && (
+            <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{errors.submit}</div>
           )}
-          {imageFiles.length > 0 && (
-            <div className="grid grid-cols-2 gap-3 mt-3">
-              {formData.images.filter(Boolean).map((url, index) => (
-                <div key={index} className="relative aspect-square rounded-lg overflow-hidden bg-gray-100">
-                  <img src={url} alt={`Upload ${index + 1}`} className="w-full h-full object-cover" />
-                  <button type="button" onClick={() => removeImage(index)}
-                    className="absolute top-2 right-2 bg-white/90 backdrop-blur-sm p-1.5 rounded-full hover:bg-white transition-colors">
-                    <Icon name="xmark" size={16} className="text-darkSlate" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-          {errors.images && <p className="text-small text-red-600 mt-1">{errors.images}</p>}
-        </div>
-
-        {/* Description */}
-        <div id="description">
-          <h2 className="text-h2 text-darkSlate mb-3">Description</h2>
-          <textarea value={formData.description}
-            onChange={(e) => setFormData(p => ({ ...p, description: e.target.value }))}
-            placeholder="Describe your space, the neighborhood, ideal roommate..." rows={6} maxLength={1000}
-            className="w-full bg-white border border-border rounded-lg px-4 py-3 text-body text-darkSlate placeholder:text-lightSlate focus:outline-none focus:ring-2 focus:ring-uclaBlue resize-none" />
-          <div className="flex justify-between mt-1">
-            {errors.description && <p className="text-small text-red-600">{errors.description}</p>}
-            <p className="text-small text-slateGray ml-auto">{formData.description.length}/1000</p>
-          </div>
-        </div>
-
-        {errors.submit && (
-          <div className="bg-red-50 border border-red-200 rounded-lg p-3">
-            <p className="text-small text-red-600">{errors.submit}</p>
-          </div>
-        )}
-      </form>
-
-      <div className="fixed bottom-20 left-0 right-0 px-6 py-4 app-container">
-        <button onClick={handleSubmit} disabled={isSubmitting || !isFormValid()}
-          className={`w-full rounded-[18px] px-4 py-4 text-body font-medium transition-all flex items-center justify-center gap-2 shadow-elevated ${isSubmitting || !isFormValid() ? 'bg-gray-300 text-gray-500 cursor-not-allowed' : 'bg-uclaBlue text-white'}`}>
-          {isSubmitting ? (
-            <><div className="w-5 h-5 border-2 border-gray-400/30 border-t-gray-500 rounded-full animate-spin" /><span>Publishing...</span></>
-          ) : 'Publish Listing'}
-        </button>
+        </form>
       </div>
 
-      <BottomNav />
+      <FormFooter
+        note={
+          isFormValid() ? (
+            <span className="flex items-center gap-1.5 text-ink"><Icon name="check" size={16} className="text-green-600" /> Ready to publish</span>
+          ) : (
+            <span className="hidden sm:inline">{photoCount} photo{photoCount === 1 ? '' : 's'} · fields marked * are required</span>
+          )
+        }
+      >
+        <button type="button" onClick={() => router.back()} className="btn-ghost hidden sm:inline-flex">Cancel</button>
+        <button onClick={handleSubmit} disabled={isSubmitting} className="btn-primary btn-lg min-w-[170px]">
+          {isSubmitting ? (
+            <><div className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" /> Publishing…</>
+          ) : 'Publish listing'}
+        </button>
+      </FormFooter>
     </div>
   );
 }

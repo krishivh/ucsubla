@@ -1,9 +1,10 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import Icon from '@/components/common/Icon';
-import BottomNav from '@/components/layout/BottomNav';
-import ListingCard from '@/components/listings/ListingCard';
+import Link from 'next/link';
+import PageShell from '@/components/layout/PageShell';
+import ListingCard, { ListingCardSkeleton, ListingGrid } from '@/components/listings/ListingCard';
+import EmptyState from '@/components/common/EmptyState';
 import { useBookmarks } from '@/lib/hooks/useBookmarks';
 import { useAuth } from '@/lib/hooks/useAuth';
 import type { Listing } from '@/lib/types';
@@ -16,62 +17,63 @@ export default function BookmarksPage() {
 
   useEffect(() => {
     if (bmLoading) return;
-    if (bookmarkedIds.length === 0) { setLoading(false); return; }
+    if (bookmarkedIds.length === 0) {
+      setListings([]);
+      setLoading(false);
+      return;
+    }
 
-    // Fetch each bookmarked listing from the API
     Promise.all(
-      bookmarkedIds.map(id =>
+      bookmarkedIds.map((id) =>
         fetch(`/api/listings/${id}`)
-          .then(r => r.ok ? r.json() : null)
-          .then(data => data?.listing ?? null)
+          .then((r) => (r.ok ? r.json() : null))
+          .then((data) => data?.listing ?? null)
       )
     )
-      .then(results => setListings(results.filter(Boolean) as Listing[]))
+      .then((results) => setListings(results.filter(Boolean) as Listing[]))
       .finally(() => setLoading(false));
   }, [bookmarkedIds, bmLoading]);
 
   return (
-    <div className="min-h-screen pb-28 bg-background app-container">
-      <div className="blurHeader app-container">
-        <div className="blurHeaderContent">
-          <h1 className="text-h1 text-darkSlate">Saved Listings</h1>
+    <PageShell>
+      <div className="page pt-8 md:pt-12">
+        <h1 className="display">Saved</h1>
+        <p className="mt-2 text-[15px] text-ink-subtle">
+          {loading ? 'Loading…' : `${listings.length} ${listings.length === 1 ? 'place' : 'places'} you’re keeping an eye on`}
+        </p>
+
+        <div className="mt-8">
+          {loading ? (
+            <ListingGrid>
+              {[1, 2, 3, 4].map((i) => (
+                <ListingCardSkeleton key={i} />
+              ))}
+            </ListingGrid>
+          ) : listings.length > 0 ? (
+            <ListingGrid>
+              {listings.map((listing) => (
+                <ListingCard
+                  key={listing.id}
+                  listing={listing}
+                  isBookmarked={bookmarkedIds.includes(listing.id)}
+                  onBookmarkToggle={supabaseUser ? toggleBookmark : () => {}}
+                />
+              ))}
+            </ListingGrid>
+          ) : (
+            <EmptyState
+              icon="heart"
+              title="No saved places yet"
+              body="Tap the heart on any listing to keep it here while you decide."
+              action={
+                <Link href="/" className="btn-primary">
+                  Start exploring
+                </Link>
+              }
+            />
+          )}
         </div>
       </div>
-      <div className="h-[52px]" style={{ marginTop: 'env(safe-area-inset-top)' }} />
-
-      <main className="px-5 pt-4">
-        {loading ? (
-          <div className="space-y-4">
-            {[1, 2].map(i => (
-              <div key={i} className="card animate-pulse">
-                <div className="h-56 bg-gray-200 rounded-t-2xl" />
-                <div className="p-4 space-y-2">
-                  <div className="h-4 bg-gray-200 rounded w-3/4" />
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : listings.length > 0 ? (
-          <div className="space-y-4">
-            {listings.map(listing => (
-              <ListingCard
-                key={listing.id}
-                listing={listing}
-                isBookmarked={bookmarkedIds.includes(listing.id)}
-                onBookmarkToggle={supabaseUser ? toggleBookmark : () => {}}
-              />
-            ))}
-          </div>
-        ) : (
-          <div className="text-center py-16">
-            <Icon name="bookmark" size={64} className="text-lightSlate mx-auto mb-4" />
-            <h2 className="text-h2 text-darkSlate mb-2">No saved listings</h2>
-            <p className="text-body text-slateGray">Bookmark listings to save them for later</p>
-          </div>
-        )}
-      </main>
-
-      <BottomNav />
-    </div>
+    </PageShell>
   );
 }

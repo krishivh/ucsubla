@@ -4,41 +4,43 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import Icon from '../common/Icon';
 
+const navItems = [
+  { name: 'Explore', icon: 'search', path: '/' },
+  { name: 'Saved', icon: 'heart', path: '/bookmarks' },
+  { name: 'Messages', icon: 'message', path: '/messages' },
+  { name: 'Profile', icon: 'person', path: '/profile' },
+];
+
+/** Mobile-only tab bar. Hidden from md and up, where the header carries navigation. */
 export default function BottomNav() {
   const pathname = usePathname();
 
-  const navItems = [
-    { name: 'Home', icon: 'house', iconActive: 'house', path: '/' },
-    { name: 'Saved', icon: 'bookmark', iconActive: 'bookmark', path: '/bookmarks' },
-    { name: 'Chat', icon: 'message', iconActive: 'message.fill', path: '/messages' },
-    { name: 'Profile', icon: 'person', iconActive: 'person', path: '/profile' },
-  ];
-
   return (
-    <nav className="fixed bottom-0 left-0 right-0 bg-white/90 backdrop-blur-[12px] border-t border-borderLight shadow-elevated z-50">
-      <div className="flex items-center justify-between px-6 py-3 pb-safe app-container">
+    <nav
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 backdrop-blur-md md:hidden"
+      aria-label="Tabs"
+    >
+      <div className="mx-auto flex max-w-md items-stretch justify-around px-2 pt-1.5 pb-safe">
         {navItems.map((item) => {
-          // Home is active for home page AND create listing page
-          const isActive = item.path === '/'
-            ? pathname === '/' || pathname.startsWith('/listing/new')
-            : pathname === item.path;
+          const isActive =
+            item.path === '/'
+              ? pathname === '/'
+              : pathname.startsWith(item.path) ||
+                (item.path === '/profile' && (pathname.startsWith('/my-listings') || pathname.startsWith('/settings')));
           return (
             <Link
               key={item.path}
               href={item.path}
-              className="flex flex-col items-center gap-1"
+              className="flex min-w-[64px] flex-col items-center gap-1 rounded-lg py-1 active:scale-95 transition-transform"
+              aria-current={isActive ? 'page' : undefined}
             >
               <Icon
-                name={isActive ? item.iconActive : item.icon}
-                size={24}
-                className={isActive ? 'text-uclaBlue' : 'text-lightSlate'}
-                strokeWidth={2}
+                name={item.icon}
+                size={22}
+                strokeWidth={isActive ? 2.4 : 1.9}
+                className={isActive ? 'text-brand' : 'text-ink-faint'}
               />
-              <span
-                className={`text-[10px] leading-[15px] font-medium ${
-                  isActive ? 'text-uclaBlue' : 'text-lightSlate'
-                }`}
-              >
+              <span className={`text-[11px] leading-none font-medium ${isActive ? 'text-brand' : 'text-ink-subtle'}`}>
                 {item.name}
               </span>
             </Link>

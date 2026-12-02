@@ -4,6 +4,7 @@ import {
   SlidersHorizontal,
   Home,
   Bookmark,
+  Heart,
   MessageCircle,
   User,
   Users,
@@ -13,25 +14,53 @@ import {
   Bed,
   ShowerHead,
   Calendar,
+  CalendarDays,
   Plus,
   GraduationCap,
-  Forward,
+  Share,
   X,
   Armchair,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
+  ArrowLeft,
   Pencil,
   Trash2,
   Link2,
+  LogOut,
+  Settings,
+  Send,
+  Wifi,
+  AirVent,
+  Refrigerator,
+  Microwave,
+  WashingMachine,
+  Dumbbell,
+  Car,
+  Waves,
+  Bath,
+  Accessibility,
+  Sofa,
+  UtensilsCrossed,
+  Sun,
+  ShieldCheck,
+  ImagePlus,
+  Mail,
+  Check,
+  Images,
+  Building2,
+  Clock,
+  Info,
   type LucideIcon,
 } from 'lucide-react';
 
-// Icon name mapping (SF Symbols names to Lucide icons)
+// Icon name mapping (SF Symbols-style names → Lucide icons)
 const iconMap: Record<string, LucideIcon> = {
   search: Search,
   'slider.horizontal.3': SlidersHorizontal,
   house: Home,
   bookmark: Bookmark,
+  heart: Heart,
   message: MessageCircle,
   'message.fill': MessageCircle,
   person: User,
@@ -42,16 +71,44 @@ const iconMap: Record<string, LucideIcon> = {
   'bed.double.fill': Bed,
   'shower.fill': ShowerHead,
   calendar: Calendar,
+  'calendar.days': CalendarDays,
   plus: Plus,
   'graduationcap.fill': GraduationCap,
-  'square.and.arrow.up': Forward,
+  'square.and.arrow.up': Share,
   xmark: X,
   'chair.fill': Armchair,
   'chevron.left': ChevronLeft,
   'chevron.right': ChevronRight,
+  'chevron.down': ChevronDown,
+  'arrow.left': ArrowLeft,
   pencil: Pencil,
   trash: Trash2,
   link: Link2,
+  'arrow.right.square': LogOut,
+  logout: LogOut,
+  gear: Settings,
+  send: Send,
+  wifi: Wifi,
+  ac: AirVent,
+  fridge: Refrigerator,
+  microwave: Microwave,
+  laundry: WashingMachine,
+  fitness: Dumbbell,
+  car: Car,
+  pool: Waves,
+  bath: Bath,
+  accessible: Accessibility,
+  sofa: Sofa,
+  dishwasher: UtensilsCrossed,
+  sun: Sun,
+  shield: ShieldCheck,
+  'photo.add': ImagePlus,
+  mail: Mail,
+  check: Check,
+  photos: Images,
+  building: Building2,
+  clock: Clock,
+  info: Info,
 };
 
 export interface IconProps {
@@ -69,11 +126,5 @@ export default function Icon({ name, size = 24, className = '', strokeWidth = 2 
     return null;
   }
 
-  return (
-    <IconComponent
-      size={size}
-      className={className}
-      strokeWidth={strokeWidth}
-    />
-  );
+  return <IconComponent size={size} className={className} strokeWidth={strokeWidth} aria-hidden="true" />;
 }
